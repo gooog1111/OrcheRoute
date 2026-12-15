@@ -367,6 +367,7 @@ type AndroidRuntimeBridge = {
   scanQr?: () => void;
   openTextFile?: () => void;
   saveTextFile?: (filename: string, content: string) => void;
+  saveDiagnosticLog?: () => void;
   hideKeyboard?: () => void;
   appUpdateStatus?: () => string;
   checkAppUpdate?: () => boolean;
@@ -423,6 +424,13 @@ export function saveTextFile(filename: string, content: string) {
   const bridge = androidBridge();
   if (typeof bridge?.saveTextFile !== "function") return false;
   bridge.saveTextFile(filename, content);
+  return true;
+}
+
+export function saveDiagnosticLog() {
+  const bridge = androidBridge();
+  if (typeof bridge?.saveDiagnosticLog !== "function") return false;
+  bridge.saveDiagnosticLog();
   return true;
 }
 

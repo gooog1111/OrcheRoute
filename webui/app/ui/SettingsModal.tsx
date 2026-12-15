@@ -24,6 +24,7 @@ import {
   loadOperations,
   openTextFile,
   saveTextFile,
+  saveDiagnosticLog,
   scanQr,
 	setAndroidAppUpdateBetaEnabled,
   type DashboardData,
@@ -243,6 +244,14 @@ export function SettingsModal({
   const [operationCancelling, setOperationCancelling] = useState(false);
   const [navEdges, setNavEdges] = useState({ left: false, right: false });
   const platform = platformCapabilities();
+  useEffect(() => {
+    const fail = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setError(detail?.message || "Не удалось сохранить файл.");
+    };
+    window.addEventListener("orcheroute:file-save-error", fail);
+    return () => window.removeEventListener("orcheroute:file-save-error", fail);
+  }, []);
   const touchStart = useRef<{ x: number; y: number; interactive: boolean } | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
   const tabs = useMemo<SettingsTab[]>(
@@ -3523,6 +3532,14 @@ function ComponentsForm({
                 Обновить Mihomo
               </button>
             )}
+          </div>
+        )}
+        {embedded && (
+          <div className="detail">
+            <span>Диагностика</span>
+            <button type="button" className="secondary-button" onClick={() => saveDiagnosticLog()}>
+              Сохранить лог
+            </button>
           </div>
         )}
         <Detail

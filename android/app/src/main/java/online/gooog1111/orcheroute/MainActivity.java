@@ -69,6 +69,7 @@ public final class MainActivity extends ComponentActivity {
     private FrameLayout root;
     private WebViewAssetLoader assetLoader;
     private String pendingTextFile = "";
+    private final java.util.concurrent.atomic.AtomicBoolean diagnosticExporting = new java.util.concurrent.atomic.AtomicBoolean();
     private AppUpdater appUpdater;
     private VkCaptchaDialog vkCaptchaDialog;
     private boolean vpnPermissionReload;
@@ -298,7 +299,7 @@ public final class MainActivity extends ComponentActivity {
                     if (output == null) throw new IOException("Не удалось открыть выбранный файл");
                     output.write(pendingTextFile.getBytes(StandardCharsets.UTF_8));
                     output.flush();
-                } catch (IOException error) {
+                } catch (IOException | SecurityException error) {
                     dispatchFileSaveError(error.getMessage() == null ? "Не удалось сохранить файл." : error.getMessage());
                 }
             }
@@ -381,6 +382,20 @@ public final class MainActivity extends ComponentActivity {
                 dispatchFileSaveError("На устройстве нет приложения для сохранения файлов.");
             }
         });
+    }
+
+    private void saveDiagnosticLog() {
+        if (!diagnosticExporting.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            try {
+                String report = DiagnosticLogCollector.collect();
+                String stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+                        .format(java.time.LocalDateTime.now());
+                saveTextFile("OrcheRoute-log-" + stamp + ".txt", report);
+            } catch (Exception error) {
+                runOnUiThread(() -> dispatchFileSaveError("Не удалось подготовить лог."));
+            } finally { diagnosticExporting.set(false); }
+        }, "orcheroute-log-export").start();
     }
 
     private void openTextFile() {
@@ -601,6 +616,11 @@ public final class MainActivity extends ComponentActivity {
         @JavascriptInterface
         public void saveTextFile(String filename, String content) {
             MainActivity.this.saveTextFile(filename, content);
+        }
+
+        @JavascriptInterface
+        public void saveDiagnosticLog() {
+            MainActivity.this.saveDiagnosticLog();
         }
 
         @JavascriptInterface

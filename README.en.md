@@ -6,7 +6,7 @@ An Android VPN client and Linux Server VPN controller built on [Mihomo](https://
 
 ## Downloads
 
-- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.8/OrcheRoute-Android-0.8.8-code96-arm64.apk)
+- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.11/OrcheRoute-Android-0.8.11-code97-arm64.apk)
 - [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.10/OrcheRoute-Linux-Server-0.8.10-amd64.deb)
 - [All releases](https://github.com/gooog1111/OrcheRoute/releases)
 
