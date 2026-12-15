@@ -6,7 +6,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 ## Скачать
 
-- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.8/OrcheRoute-Android-0.8.8-code96-arm64.apk)
+- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.11/OrcheRoute-Android-0.8.11-code97-arm64.apk)
 - [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.10/OrcheRoute-Linux-Server-0.8.10-amd64.deb)
 - [Все выпуски](https://github.com/gooog1111/OrcheRoute/releases)
 
