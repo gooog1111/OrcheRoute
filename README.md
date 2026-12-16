@@ -6,8 +6,8 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 ## Скачать
 
-- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.11/OrcheRoute-Android-0.8.11-code97-arm64.apk)
-- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.10/OrcheRoute-Linux-Server-0.8.10-amd64.deb)
+- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Android-0.8.12-code98-arm64.apk)
+- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Linux-Server-0.8.12-amd64.deb)
 - [Все выпуски](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -21,7 +21,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 Список серверов сгруппирован по подпискам. Выбранный вручную сервер остаётся закреплённым. В уведомлении доступны кнопки «Перезапустить» и «Выключить».
 
-Для FreeTURN подтвердите VK CAPTCHA, если появится запрос. Окно можно перемещать за заголовок.
+Для FreeTURN используется приглашение VK WorkSpace с гостевым доступом. Если появится проверка WorkSpace, подтвердите её. Окно можно перемещать за заголовок.
 
 В разделе «Обновления» можно проверить и установить новую версию. Флажок «Бета-версии» выбирает тестовый канал; для стабильных обновлений выключите его.
 
@@ -40,7 +40,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 Обязательные пакеты: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptables`, `curl`, `tar`, `gzip`, `dpkg`, `apt` и одна служба времени: `systemd-timesyncd`, `chrony`, `ntpsec` или `ntp`. APT устанавливает зависимости вместе с DEB.
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.10-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.12-amd64.deb
 ```
 
 Откройте `http://127.0.0.1:19110/` на сервере либо `http://АДРЕС_СЕРВЕРА:19110/` с другого устройства. Данные первого входа выводятся установщиком и сохраняются в `/etc/orcheroute/initial-credentials`. Для внешнего доступа настройте HTTPS в разделе «Доступ».
@@ -83,6 +83,8 @@ systemctl status orcheroute-go --no-pager
 ### Собственный VPN-сервер
 
 Раздел «VPN-сервер» позволяет выдавать персональные подписки с FreeTURN, VLESS Reality, Trojan TLS и Hysteria2. Для подписки можно задать срок действия, лимит трафика и доступ к локальной сети сервера: наследовать общую настройку, разрешить или запретить отдельно.
+
+Для FreeTURN сохраните ссылку VK WorkSpace с гостевым доступом. Если раньше использовалась ссылка VK Звонков, замените её на ссылку WorkSpace и обновите существующие подписки на клиентах — повторно создавать их не нужно.
 
 Стандартные порты: FreeTURN UDP `4443`, VLESS TCP `24443`, Trojan TCP `24444`, Hysteria2 UDP `24445`. Откройте используемые порты в своём firewall. Публичный адрес может быть IP или доменным именем; адрес HTTPS-подписки задаётся отдельно. Стандартный SNI — `m.vk.ru`.
 

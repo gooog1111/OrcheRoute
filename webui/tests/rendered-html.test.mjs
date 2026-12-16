@@ -695,12 +695,14 @@ test("call server labels the packet path as UDP and embedded AWG", async () => {
   assert.doesNotMatch(panel, /Слушать FreeTURN TCP/);
 });
 
-test("call server accepts additional VK links for parallel FreeTURN providers", async () => {
+test("call server accepts additional WorkSpace links and marks legacy profiles for migration", async () => {
   const api = await readFile(new URL("../app/lib/api.ts", import.meta.url), "utf8");
   const panel = await readFile(new URL("../app/ui/CallServerPanel.tsx", import.meta.url), "utf8");
   assert.match(api, /invitation_count/);
   assert.match(api, /invitation_urls/);
-  assert.match(panel, /Дополнительные ссылки VK/);
+  assert.match(panel, /Дополнительные ссылки WorkSpace/);
+  assert.match(panel, /config\.legacy_invitation/);
+  assert.doesNotMatch(panel, /Войти через VK ID/);
   assert.match(panel, /Сохранено ссылок/);
 });
 import "./mobile-connection.test.mjs";

@@ -141,6 +141,9 @@ func (runtime *Runtime) callServerSubscription(writer http.ResponseWriter, reque
 		if err.Error() == "call_server_subscription_inactive" {
 			status = http.StatusGone
 		}
+		if err.Error() == "call_transport_workspace_required" {
+			status = http.StatusConflict
+		}
 		writeJSON(writer, status, map[string]any{"error": err.Error()})
 		return
 	}

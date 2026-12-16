@@ -38,6 +38,9 @@ func ConfigFromOrcheRouteProfile(encodedProfile, listenAddress string) (string, 
 	if err != nil {
 		return "", err
 	}
+	if profile.Provider != callprofile.WorkspaceProvider {
+		return "", fmt.Errorf("call_transport_workspace_required")
+	}
 	if strings.TrimSpace(listenAddress) == "" {
 		listenAddress = "127.0.0.1:19000"
 	}
@@ -47,7 +50,7 @@ func ConfigFromOrcheRouteProfile(encodedProfile, listenAddress string) (string, 
 	}
 	config["peer"] = profile.PeerAddress
 	config["clientId"] = profile.VLESSUUID
-	config["provider"] = "vk"
+	config["provider"] = profile.Provider
 	config["routes"] = false
 	if profile.UsesPacketTunnel() {
 		key, decodeErr := base64.RawURLEncoding.DecodeString(profile.PacketTunnel.ObfuscationKey)

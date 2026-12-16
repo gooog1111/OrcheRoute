@@ -15,13 +15,19 @@ import (
 )
 
 func (manager *Manager) encodeSubscriptionLocked(client Client) (string, error) {
-	callURI, err := callprofileEncode(client, manager)
-	if err != nil {
-		return "", err
+	var profiles []string
+	if client.Profile.Provider == callprofile.WorkspaceProvider {
+		callURI, err := callprofileEncode(client, manager)
+		if err != nil {
+			return "", err
+		}
+		profiles = append(profiles, callURI)
 	}
-	profiles := []string{callURI}
 	if !manager.data.OrdinaryEnabled {
-		return callURI, nil
+		if len(profiles) == 0 {
+			return "", fmt.Errorf("call_transport_workspace_required")
+		}
+		return profiles[0], nil
 	}
 	host, _, err := net.SplitHostPort(manager.data.PublicEndpoint)
 	if err != nil || host == "" {

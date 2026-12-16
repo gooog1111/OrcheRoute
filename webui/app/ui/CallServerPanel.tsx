@@ -16,12 +16,13 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 	const [config, setConfig] = useState<CallServerConfig | null>(state?.config ?? null);
 	const [invitation, setInvitation] = useState("");
 	const [additionalInvitations, setAdditionalInvitations] = useState("");
+	const [clearAdditionalInvitations, setClearAdditionalInvitations] = useState(false);
 	const [name, setName] = useState("");
 	const [expires, setExpires] = useState("");
 	const [limitGB, setLimitGB] = useState("");
 	const changed = useMemo(() => Boolean(config && state && (
-		invitation.trim() || additionalInvitations.trim() || JSON.stringify(config) !== JSON.stringify(state.config)
-	)), [additionalInvitations, config, invitation, state]);
+		invitation.trim() || additionalInvitations.trim() || clearAdditionalInvitations || JSON.stringify(config) !== JSON.stringify(state.config)
+	)), [additionalInvitations, clearAdditionalInvitations, config, invitation, state]);
 
 	if (!config || !state) return <div className="settings-section"><p className="empty-state">Модуль VPN-сервера недоступен в этой сборке.</p></div>;
 
@@ -42,11 +43,12 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 			fake_sni: config.fake_sni,
 			allow_lan: config.allow_lan,
 			...(invitation.trim() ? { invitation_url: invitation.trim() } : {}),
-			...(additionalInvitations.trim() ? { invitation_urls: additionalInvitations.split(/\s+/).map(value => value.trim()).filter(Boolean) } : {}),
+			...(additionalInvitations.trim() || clearAdditionalInvitations ? { invitation_urls: additionalInvitations.split(/\s+/).map(value => value.trim()).filter(Boolean) } : {}),
 		};
 		if (await run(() => actions.saveCallServer(payload), "Настройки VPN-сервера сохранены.", { title: "Сохраняем VPN-сервер" })) {
 			setInvitation("");
 			setAdditionalInvitations("");
+			setClearAdditionalInvitations(false);
 			await onReload();
 		}
 	};
@@ -79,9 +81,11 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 			{config.public_endpoint && <div className="pool-audit"><div><span>Публичный FreeTURN UDP <strong>{config.public_endpoint}</strong></span><span>Локальный AWG UDP <strong>{config.backend_address}</strong></span><span>Передача профиля <strong>{config.subscription_base_url ? "HTTPS-ссылка" : "Файл или QR"}</strong></span></div><small>После запуска публичный UDP-порт должен быть разрешён в firewall или проброшен на роутере. Локальный AWG-порт наружу открывать не нужно.</small></div>}
 		</div>
 		<div className="access-panel">
+			{config.legacy_invitation && <p className="inline-feedback error">Замените старую ссылку VK на ссылку WorkSpace. Клиенты, ключи и адреса подписок сохранятся.</p>}
 			<div className="form-grid two">
-				<label className="form-field form-field-wide"><span>Основная ссылка VK для FreeTURN</span><input type="url" value={invitation} onChange={event => setInvitation(event.target.value)} placeholder={config.invitation_configured ? "Ссылка уже сохранена; оставьте пустым, чтобы не менять" : "https://vk.com/call/join/..."} disabled={busy}/><small>{config.invitation_configured ? `Сохранено ссылок: ${config.invitation_count || 1}. Основная ссылка скрыта.` : "Используется upstream FreeTURN для построения соединения."}</small></label>
-				<label className="form-field form-field-wide"><span>Дополнительные ссылки VK</span><textarea value={additionalInvitations} onChange={event => setAdditionalInvitations(event.target.value)} placeholder="По одной независимой ссылке на строку" rows={3} disabled={busy}/><small>Каждая ссылка создаёт ещё 10 TURN-сессий. Оставьте пустым, чтобы сохранить действующий список.</small></label>
+				<label className="form-field form-field-wide"><span>Ссылка VK WorkSpace</span><input type="url" value={invitation} onChange={event => setInvitation(event.target.value)} placeholder={config.invitation_configured ? "Ссылка уже сохранена; оставьте пустым, чтобы не менять" : "https://call.myteam.mail.ru/..."} disabled={busy}/><small>{config.invitation_configured ? `Сохранено ссылок: ${config.invitation_count || 1}. Основная ссылка скрыта.` : "Укажите приглашение с гостевым доступом."}</small></label>
+				<label className="form-field form-field-wide"><span>Дополнительные ссылки WorkSpace</span><textarea value={additionalInvitations} onChange={event => setAdditionalInvitations(event.target.value)} placeholder="По одной независимой ссылке на строку" rows={3} disabled={busy}/><small>Оставьте пустым, чтобы сохранить действующие ссылки WorkSpace.</small></label>
+				<label className="check-card"><input type="checkbox" checked={clearAdditionalInvitations} onChange={event => setClearAdditionalInvitations(event.target.checked)} disabled={busy}/><span>Заменить сохранённые дополнительные ссылки</span></label>
 			</div>
 			<details className="advanced-settings"><summary>Ручная настройка сети</summary><div className="form-grid two">
 				<label className="checkbox-card form-field-wide"><input type="checkbox" checked={config.ordinary_enabled} onChange={event => update("ordinary_enabled", event.target.checked)} disabled={busy}/><span><strong>VLESS, Trojan и Hysteria2</strong><small>Добавлять эти серверы в персональную подписку.</small></span></label>
@@ -214,6 +218,8 @@ const daysWord = (days: number) => {
 const safeFilename = (value: string) => value.replace(/[^a-zA-Z0-9а-яА-Я._-]+/g, "-").replace(/^-+|-+$/g, "") || "orcheroute-client";
 const callServerError = (value: string) => ({
 	call_server_no_active_clients: "Нет ни одного активного клиента.",
-	call_server_not_configured: "Сначала сохраните публичный адрес и ссылку VK для FreeTURN.",
+	call_server_not_configured: "Сначала сохраните публичный адрес и ссылку звонка.",
+	call_transport_mixed_providers: "Замените дополнительные ссылки на приглашения WorkSpace.",
+	call_transport_workspace_required: "Для FreeTURN укажите ссылку VK WorkSpace с гостевым доступом.",
 	call_server_xray_stats_unavailable: "Встроенный Xray запущен без поддержки учёта трафика.",
 }[value] ?? value);

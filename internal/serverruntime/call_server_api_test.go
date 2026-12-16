@@ -39,7 +39,7 @@ func TestCallServerAPIIssuesSecretFreePublicStateAndClientProfile(t *testing.T) 
 	settings := map[string]any{
 		"version": 2, "enabled": false, "ordinary_enabled": false, "listen_address": freeServerAddress(t, "udp"),
 		"public_endpoint": "203.0.113.25:4443", "backend_address": freeServerAddress(t, "tcp"),
-		"invitation_url": "https://vk.com/call/join/test-invite", "subscription_base_url": "https://vpn.example",
+		"invitation_url": "https://call.myteam.mail.ru/test-invite", "subscription_base_url": "https://vpn.example",
 	}
 	callServerAPI(t, runtime, http.MethodPut, "/v1/call-server", settings, http.StatusOK)
 	delete(settings, "invitation_url")
@@ -109,12 +109,14 @@ func TestCallServerAPIIssuesSecretFreePublicStateAndClientProfile(t *testing.T) 
 	if newResponse.Code != http.StatusOK {
 		t.Fatalf("rotated subscription is unusable: %d %s", newResponse.Code, newResponse.Body.String())
 	}
-	callServerAPI(t, runtime, http.MethodPost, "/v1/call-server/apply", map[string]any{}, http.StatusOK)
-	active := callServerAPI(t, runtime, http.MethodGet, "/v1/call-server", nil, http.StatusOK)
-	if !active["status"].(map[string]any)["active"].(bool) {
-		t.Fatal("embedded call server did not become active")
-	}
-	callServerAPI(t, runtime, http.MethodPost, "/v1/call-server/disable", map[string]any{}, http.StatusOK)
+	t.Run("requires_kernel_tun", func(t *testing.T) {
+		callServerAPI(t, runtime, http.MethodPost, "/v1/call-server/apply", map[string]any{}, http.StatusOK)
+		active := callServerAPI(t, runtime, http.MethodGet, "/v1/call-server", nil, http.StatusOK)
+		if !active["status"].(map[string]any)["active"].(bool) {
+			t.Fatal("embedded call server did not become active")
+		}
+		callServerAPI(t, runtime, http.MethodPost, "/v1/call-server/disable", map[string]any{}, http.StatusOK)
+	})
 }
 
 func fakeFreeTURNServer(t *testing.T, directory string) string {

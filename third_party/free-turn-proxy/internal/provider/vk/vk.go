@@ -87,3 +87,17 @@ func DefaultManualSolver(ctx context.Context, e *captcha.Error, d net.Dialer, p 
 	}
 	return manualcaptcha.SolveViaProxy(ctx, e.RedirectURI, d, p)
 }
+
+// WorkspaceChallengeSolver reuses the existing interactive verification UI.
+func WorkspaceChallengeSolver(solver ManualSolverFunc, dialer net.Dialer, platform, seed string) func(context.Context, map[string]any) (string, error) {
+	return func(ctx context.Context, fields map[string]any) (string, error) {
+		challenge := captcha.ParseError(fields)
+		if challenge == nil || !challenge.IsCaptcha() {
+			return "", fmt.Errorf("workspace: unsupported verification challenge")
+		}
+		if solver == nil {
+			return "", fmt.Errorf("workspace: interactive verification is unavailable")
+		}
+		return solver(ctx, challenge, dialer, browserprofile.For(browserprofile.PlatformFromString(platform), browserprofile.Identity{Seed: seed}))
+	}
+}

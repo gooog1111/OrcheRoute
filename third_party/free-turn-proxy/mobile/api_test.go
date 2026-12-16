@@ -10,6 +10,7 @@ import (
 )
 
 const testConfig = `{"peer":"1.2.3.4:5000","clientId":"deadbeef","vk":{"links":["https://vk.ru/call/join/CODE"]}}`
+const testWorkspaceConfig = `{"peer":"192.0.2.1:5000","clientId":"deadbeef","provider":"workspace","vk":{"links":["https://call.myteam.mail.ru/CODE"]}}`
 
 // recorder - EventSink для тестов.
 type recorder struct {
@@ -112,10 +113,17 @@ func TestStartManualCaptchaRequiresSink(t *testing.T) {
 	SetEventSink(nil)
 	t.Cleanup(Stop)
 
-	in := `{"peer":"1.2.3.4:5000","clientId":"deadbeef","vk":{"links":["CODE"],"manualCaptcha":true}}`
+	in := `{"peer":"192.0.2.1:5000","clientId":"deadbeef","provider":"workspace","vk":{"links":["https://call.myteam.mail.ru/CODE"],"manualCaptcha":true}}`
 	err := Start(in)
 	if err == nil || !strings.Contains(err.Error(), "event sink") {
 		t.Fatalf("Start() error = %v, want event sink requirement", err)
+	}
+}
+
+func TestStartLegacyVKRequiresWorkspace(t *testing.T) {
+	t.Cleanup(Stop)
+	if err := Start(testConfig); err != session.ErrWorkspaceRequired {
+		t.Fatalf("legacy start returned %v", err)
 	}
 }
 
@@ -137,7 +145,7 @@ func TestSinkReceivesStateAndLogs(t *testing.T) {
 		SetEventSink(nil)
 	})
 
-	if err := Start(testConfig); err != nil {
+	if err := Start(testWorkspaceConfig); err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
 	Stop()
@@ -154,7 +162,7 @@ func TestSinkReceivesStateAndLogs(t *testing.T) {
 
 func TestDoubleStartRejected(t *testing.T) {
 	t.Cleanup(Stop)
-	if err := Start(testConfig); err != nil {
+	if err := Start(testWorkspaceConfig); err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
 	if err := Start(testConfig); err == nil || !strings.Contains(err.Error(), "already running") {
@@ -163,7 +171,7 @@ func TestDoubleStartRejected(t *testing.T) {
 }
 
 func TestStopIsIdempotent(t *testing.T) {
-	if err := Start(testConfig); err != nil {
+	if err := Start(testWorkspaceConfig); err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
 	Stop()
@@ -175,10 +183,10 @@ func TestStopIsIdempotent(t *testing.T) {
 
 func TestRestartReplacesSession(t *testing.T) {
 	t.Cleanup(Stop)
-	if err := Start(testConfig); err != nil {
+	if err := Start(testWorkspaceConfig); err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
-	if err := Restart(testConfig, 0); err != nil {
+	if err := Restart(testWorkspaceConfig, 0); err != nil {
 		t.Fatalf("Restart() error = %v", err)
 	}
 	if got := GetState().State; got == StateIdle {
