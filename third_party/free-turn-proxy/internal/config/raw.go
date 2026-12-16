@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"github.com/samosvalishe/free-turn-proxy/internal/provider/workspace"
 	"strings"
 	"time"
 
@@ -170,6 +171,27 @@ func assemble(r raw) (*Client, error) {
 
 	if r.DNSServers != "" {
 		c.DNS.Servers = strings.Split(r.DNSServers, ",")
+	}
+	if c.Provider.Name == ProviderWorkspace {
+		items := r.Links
+		if items == "" {
+			items = r.Link
+		}
+		c.VK.Links = nil
+		for _, item := range strings.Split(items, ",") {
+			item = strings.TrimSpace(item)
+			if item == "" {
+				continue
+			}
+			if !strings.Contains(item, "://") {
+				item = "https://calls.myteam.mail.ru/join/" + item
+			}
+			_, err := workspace.InviteCode(item)
+			if err != nil {
+				return nil, err
+			}
+			c.VK.Links = append(c.VK.Links, item)
+		}
 	}
 
 	if c.Obf.GenKey {

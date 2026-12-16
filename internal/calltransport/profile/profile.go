@@ -21,11 +21,12 @@ import (
 )
 
 const (
-	Version         = 1
-	Transport       = "vk-call"
-	LegacyTransport = "vk-call-xray"
-	Provider        = "vk"
-	URIScheme       = "orcheroute"
+	Version           = 1
+	Transport         = "vk-call"
+	LegacyTransport   = "vk-call-xray"
+	Provider          = "vk"
+	WorkspaceProvider = "workspace"
+	URIScheme         = "orcheroute"
 )
 
 type Profile struct {
@@ -131,6 +132,7 @@ func (profile *Profile) Normalize() error {
 	invitationValues := append([]string{profile.InvitationURL}, profile.InvitationURLs...)
 	canonicalInvitations := make([]string, 0, len(invitationValues))
 	seenInvitations := make(map[string]struct{}, len(invitationValues))
+	invitationProvider := ""
 	for _, value := range invitationValues {
 		if strings.TrimSpace(value) == "" {
 			continue
@@ -139,6 +141,10 @@ func (profile *Profile) Normalize() error {
 		if err != nil {
 			return err
 		}
+		if invitationProvider != "" && invitationProvider != invitation.Provider {
+			return fmt.Errorf("call_transport_mixed_providers")
+		}
+		invitationProvider = invitation.Provider
 		if _, exists := seenInvitations[invitation.CanonicalURL]; exists {
 			continue
 		}
@@ -150,6 +156,10 @@ func (profile *Profile) Normalize() error {
 	}
 	profile.InvitationURL = canonicalInvitations[0]
 	profile.InvitationURLs = append([]string(nil), canonicalInvitations[1:]...)
+	if profile.Provider != Provider && profile.Provider != WorkspaceProvider {
+		return fmt.Errorf("call_transport_profile_kind_unsupported")
+	}
+	profile.Provider = invitationProvider
 	profile.PeerAddress = strings.TrimSpace(profile.PeerAddress)
 	profile.PSK = strings.TrimSpace(profile.PSK)
 	profile.VLESSUUID = strings.ToLower(strings.TrimSpace(profile.VLESSUUID))
@@ -167,15 +177,19 @@ func (profile Profile) Validate() error {
 	if profile.Version != Version {
 		return fmt.Errorf("call_transport_profile_version_unsupported")
 	}
-	if (profile.Transport != Transport && profile.Transport != LegacyTransport) || profile.Provider != Provider {
+	if (profile.Transport != Transport && profile.Transport != LegacyTransport) || (profile.Provider != Provider && profile.Provider != WorkspaceProvider) {
 		return fmt.Errorf("call_transport_profile_kind_unsupported")
 	}
-	if _, err := callvk.ParseInvitation(profile.InvitationURL); err != nil {
+	if invite, err := callvk.ParseInvitation(profile.InvitationURL); err != nil {
 		return err
+	} else if invite.Provider != profile.Provider {
+		return fmt.Errorf("call_transport_mixed_providers")
 	}
 	for _, value := range profile.InvitationURLs {
-		if _, err := callvk.ParseInvitation(value); err != nil {
+		if invite, err := callvk.ParseInvitation(value); err != nil {
 			return err
+		} else if invite.Provider != profile.Provider {
+			return fmt.Errorf("call_transport_mixed_providers")
 		}
 	}
 	if err := validatePeer(profile.PeerAddress); err != nil {

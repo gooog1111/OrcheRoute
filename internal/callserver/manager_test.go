@@ -22,7 +22,7 @@ func configuredManager(t *testing.T) (*Manager, time.Time) {
 	manager.now = func() time.Time { return now }
 	config := DefaultConfig()
 	config.PublicEndpoint = "203.0.113.20:4443"
-	config.InvitationURL = "https://vk.com/call/join/test-invite"
+	config.InvitationURL = "https://call.myteam.mail.ru/test-invite"
 	config.SubscriptionBaseURL = "https://vpn.example"
 	if _, err := manager.UpdateConfig(config); err != nil {
 		t.Fatal(err)
@@ -217,12 +217,12 @@ func TestPublicConfigUpdateMovesExistingProfilesToHostnameAndNewInvitation(t *te
 	packetConfig := client.Profile.PacketTunnel.Config
 	config := manager.data
 	config.PublicEndpoint = "vpn.example:4443"
-	config.InvitationURL = "https://vk.ru/call/join/new-invite"
+	config.InvitationURL = "https://call.myteam.mail.ru/new-invite"
 	if _, err := manager.UpdatePublicConfig(config, true, true); err != nil {
 		t.Fatal(err)
 	}
 	updated := manager.data.Clients[0]
-	if updated.ID != client.ID || updated.Profile.PeerAddress != "vpn.example:4443" || updated.Profile.InvitationURL != "https://vk.com/call/join/new-invite" {
+	if updated.ID != client.ID || updated.Profile.PeerAddress != "vpn.example:4443" || updated.Profile.InvitationURL != "https://call.myteam.mail.ru/new-invite" {
 		t.Fatalf("existing profile kept stale route: %#v", updated.Profile.Public())
 	}
 	if manager.data.PacketPrivateKey != packetPrivateKey || manager.data.PacketObfuscationKey != packetObfuscationKey || updated.Profile.PacketTunnel.Config != packetConfig {
@@ -238,13 +238,13 @@ func TestPublicConfigAddsInvitationWithoutReplacingPrimary(t *testing.T) {
 	}
 	config := manager.data
 	config.InvitationURL = ""
-	config.InvitationURLs = []string{"https://vk.ru/call/join/second-invite"}
+	config.InvitationURLs = []string{"https://call.myteam.mail.ru/second-invite"}
 	if _, err := manager.UpdatePublicConfig(config, false, true); err != nil {
 		t.Fatal(err)
 	}
 	updated := manager.data.Clients[0]
 	links := updated.Profile.AllInvitationURLs()
-	if updated.ID != client.ID || len(links) != 2 || links[0] != "https://vk.com/call/join/test-invite" || links[1] != "https://vk.com/call/join/second-invite" {
+	if updated.ID != client.ID || len(links) != 2 || links[0] != "https://call.myteam.mail.ru/test-invite" || links[1] != "https://call.myteam.mail.ru/second-invite" {
 		t.Fatalf("existing profile did not receive the additional invitation: %#v", links)
 	}
 	encoded, _, err := manager.SubscriptionProfile(updated.SubscriptionToken)
@@ -254,6 +254,58 @@ func TestPublicConfigAddsInvitationWithoutReplacingPrimary(t *testing.T) {
 	decoded, err := callprofile.Decode(strings.Split(encoded, "\n")[0], now)
 	if err != nil || len(decoded.AllInvitationURLs()) != 2 {
 		t.Fatalf("subscription lost additional invitation: %#v, %v", decoded.AllInvitationURLs(), err)
+	}
+}
+
+func TestWorkspaceReplacementKeepsExistingClientIdentity(t *testing.T) {
+	manager, now := configuredManager(t)
+	legacy := manager.data
+	legacy.InvitationURL = "https://vk.com/call/join/existing"
+	legacy.InvitationURLs = []string{"https://vk.com/call/join/existing-extra"}
+	if _, err := manager.UpdateConfig(legacy); err != nil {
+		t.Fatal(err)
+	}
+	if manager.PublicConfig().InvitationConfigured || !manager.PublicConfig().LegacyInvitation {
+		t.Fatal("legacy link was advertised as ready")
+	}
+	if _, err := manager.UpdatePublicConfig(legacy, true, true); err == nil {
+		t.Fatal("legacy invitation accepted by public settings")
+	}
+	client, err := manager.CreateClient(CreateClientInput{Name: "Guest"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager, err = Open(manager.path)
+	if err != nil {
+		t.Fatalf("existing VK configuration must remain loadable: %v", err)
+	}
+	manager.now = func() time.Time { return now }
+	oldBundle, _, err := manager.SubscriptionProfile(client.SubscriptionToken)
+	if err != nil || strings.Contains(oldBundle, "://call/") || len(strings.Split(oldBundle, "\n")) != 3 {
+		t.Fatal("old bundle did not retain only the ordinary protocols", err)
+	}
+	config := manager.data
+	config.InvitationURL = "https://call.myteam.mail.ru/Guest_1"
+	if _, err := manager.UpdatePublicConfig(config, true, false); err != nil {
+		t.Fatal(err)
+	}
+	updated := manager.data.Clients[0]
+	if updated.ID != client.ID || updated.SubscriptionToken != client.SubscriptionToken || updated.Profile.VLESSUUID != client.Profile.VLESSUUID || updated.Profile.PSK != client.Profile.PSK || updated.Profile.PacketTunnel.Config != client.Profile.PacketTunnel.Config {
+		t.Fatal("provider replacement rotated client identity")
+	}
+	if updated.Profile.Provider != callprofile.WorkspaceProvider {
+		t.Fatal("subscription did not switch provider")
+	}
+	if len(updated.Profile.InvitationURLs) != 0 {
+		t.Fatal("legacy additional invitations survived replacement")
+	}
+	encoded, _, err := manager.SubscriptionProfile(updated.SubscriptionToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := callprofile.Decode(strings.Split(encoded, "\n")[0], now)
+	if err != nil || decoded.Provider != callprofile.WorkspaceProvider {
+		t.Fatal(decoded.Public(), err)
 	}
 }
 

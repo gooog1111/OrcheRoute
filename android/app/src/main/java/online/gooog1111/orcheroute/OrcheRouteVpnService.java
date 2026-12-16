@@ -464,7 +464,7 @@ public final class OrcheRouteVpnService extends VpnService {
 				continue;
 			}
 			if ("error".equals(phase)) throw new IllegalStateException(statePayload.optString("error", "FreeTURN не подключился"));
-			showWaiting("captcha".equals(phase) ? "Подтвердите CAPTCHA VK…" : "Подключаем FreeTURN…");
+			showWaiting("captcha".equals(phase) ? "Подтвердите проверку WorkSpace…" : "Подключаем FreeTURN…");
 			Thread.sleep(250);
 		}
 		throw new IllegalStateException(stopping ? "Запуск FreeTURN отменён" : "FreeTURN не подключился за отведённое время");

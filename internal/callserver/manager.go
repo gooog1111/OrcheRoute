@@ -16,6 +16,7 @@ import (
 	"time"
 
 	callprofile "github.com/gooog1111/orcheroute/internal/calltransport/profile"
+	callvk "github.com/gooog1111/orcheroute/internal/calltransport/vk"
 	callxray "github.com/gooog1111/orcheroute/internal/calltransport/xray"
 )
 
@@ -100,7 +101,25 @@ func (manager *Manager) UpdateConfig(input Config) (PublicConfig, error) {
 // Omitting the invitation keeps the existing call credential; an explicitly
 // provided empty value still clears it.
 func (manager *Manager) UpdatePublicConfig(input Config, invitationProvided, invitationsProvided bool) (PublicConfig, error) {
+	if invitationProvided && strings.TrimSpace(input.InvitationURL) != "" && invitationProvider(input.InvitationURL) == "vk" {
+		return PublicConfig{}, fmt.Errorf("call_transport_workspace_required")
+	}
+	if invitationsProvided {
+		for _, raw := range input.InvitationURLs {
+			if invitationProvider(raw) == "vk" {
+				return PublicConfig{}, fmt.Errorf("call_transport_workspace_required")
+			}
+		}
+	}
 	return manager.updateConfig(input, invitationProvided, invitationsProvided)
+}
+
+func invitationProvider(raw string) string {
+	value, err := callvk.ParseInvitation(raw)
+	if err != nil {
+		return ""
+	}
+	return value.Provider
 }
 
 func (manager *Manager) updateConfig(input Config, invitationProvided, invitationsProvided bool) (PublicConfig, error) {
@@ -119,6 +138,10 @@ func (manager *Manager) updateConfig(input Config, invitationProvided, invitatio
 	}
 	if !invitationsProvided {
 		input.InvitationURLs = append([]string(nil), manager.data.InvitationURLs...)
+		if invitationProvided && invitationProvider(input.InvitationURL) == callprofile.WorkspaceProvider && invitationProvider(previousInvitation) == "vk" {
+			// Additional legacy rooms cannot be reused under the new provider.
+			input.InvitationURLs = nil
+		}
 	}
 	if err := input.Normalize(); err != nil {
 		return PublicConfig{}, err

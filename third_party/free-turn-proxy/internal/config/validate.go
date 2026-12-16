@@ -19,7 +19,7 @@ func Validate(c *Client) error {
 	}
 
 	switch c.Provider.Name {
-	case ProviderVK:
+	case ProviderVK, ProviderWorkspace:
 		if len(c.VK.Links) == 0 {
 			return errors.New("vk: need at least one link (-links / -link)")
 		}

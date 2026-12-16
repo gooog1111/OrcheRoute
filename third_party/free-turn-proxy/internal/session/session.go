@@ -37,8 +37,9 @@ const (
 )
 
 var (
-	ErrAlreadyRun     = errors.New("session: already run")
-	ErrConnectTimeout = errors.New("session: connect timeout: no stream connected within the deadline")
+	ErrAlreadyRun        = errors.New("session: already run")
+	ErrConnectTimeout    = errors.New("session: connect timeout: no stream connected within the deadline")
+	ErrWorkspaceRequired = errors.New("call_transport_workspace_required")
 )
 
 const (
@@ -138,6 +139,9 @@ func New(cfg *config.Client, deps Deps) (*Session, error) {
 	if cfg == nil {
 		return nil, errors.New("session: nil config")
 	}
+	if cfg.Provider.Name == config.ProviderVK {
+		return nil, ErrWorkspaceRequired
+	}
 	if deps.Logger == nil {
 		deps.Logger = logx.Nop()
 	}
@@ -183,11 +187,14 @@ func (s *Session) Run(ctx context.Context) (err error) {
 	appDialer := dnsdial.AppDialer(s.cfg.DNS.Mode)
 	dnsdial.InstallGlobalResolver(s.cfg.DNS.Mode)
 
-	prov, err := buildProvider(s.cfg, appDialer, &s.connected, s.deps.Solver, log, s.total)
+	prov, err := buildProvider(s.cfg, appDialer, s.deps.Solver, log, s.total)
 	if err != nil {
 		return fmt.Errorf("provider init: %w", err)
 	}
 	log.Infof("provider=%s", prov.Name())
+	if closer, ok := prov.(interface{ Close() }); ok {
+		defer closer.Close()
+	}
 	if s.cfg.Obf.Enabled() {
 		log.Infof("OBF profile=%s: peer server must use matching -obf-profile and -obf-key", s.cfg.Obf.Profile)
 	}

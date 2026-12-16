@@ -22,6 +22,14 @@ func New(providers []provider.Provider) *Provider {
 	return &Provider{providers: providers, n: len(providers)}
 }
 
+func (m *Provider) Close() {
+	for _, p := range m.providers {
+		if closer, ok := p.(interface{ Close() }); ok {
+			closer.Close()
+		}
+	}
+}
+
 func (m *Provider) providerFor(streamID int) (provider.Provider, int) {
 	idx := (streamID - 1) % m.n
 	innerID := ((streamID - 1) / m.n) + 1

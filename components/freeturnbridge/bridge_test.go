@@ -21,10 +21,35 @@ func TestDefaultConfigAndIdleStateAreValidJSON(t *testing.T) {
 	}
 }
 
+func TestWorkspaceProfileUsesGuestProvider(t *testing.T) {
+	profile, err := callprofile.New(callprofile.NewInput{InvitationURL: "https://calls.myteam.mail.ru/join/Guest_1", PeerAddress: "vpn.example.test:4443"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := callprofile.Encode(profile, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := ConfigFromOrcheRouteProfile(encoded, "127.0.0.1:19000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config map[string]any
+	if err := json.Unmarshal([]byte(value), &config); err != nil {
+		t.Fatal(err)
+	}
+	if config["provider"] != "workspace" {
+		t.Fatal("guest link sent to VK auth")
+	}
+	if result := ValidateConfig(value); result != "" {
+		t.Fatal(result)
+	}
+}
+
 func TestOrcheRouteProfileBecomesTCPFreeTURNConfig(t *testing.T) {
 	profile := callprofile.Profile{
-		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.Provider,
-		Name: "Phone", InvitationURL: "https://vk.com/call/join/abcdefghijklmnop",
+		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.WorkspaceProvider,
+		Name: "Phone", InvitationURL: "https://call.myteam.mail.ru/abcdefghijklmnop",
 		PeerAddress: "vpn.example.com:4443", PSK: base64.RawURLEncoding.EncodeToString(make([]byte, 32)),
 		VLESSUUID: "b831381d-6324-4d53-ad4f-8cda48b30811",
 	}
@@ -42,7 +67,7 @@ func TestOrcheRouteProfileBecomesTCPFreeTURNConfig(t *testing.T) {
 	}
 	proxy := config["proxy"].(map[string]any)
 	if config["vk"].(map[string]any)["manualCaptcha"] != false {
-		t.Fatal("VK must try automatic CAPTCHA verification before manual fallback")
+		t.Fatal("Workspace must allow an interactive challenge when requested")
 	}
 	if config["peer"] != "vpn.example.com:4443" || config["clientId"] != profile.VLESSUUID || proxy["mode"] != "tcp" || proxy["bond"] != true {
 		t.Fatalf("unexpected config: %#v", config)
@@ -58,10 +83,24 @@ func TestInvalidConfigIsRejectedWithoutStartingTransport(t *testing.T) {
 	}
 }
 
+func TestOldVKProfileRequiresWorkspace(t *testing.T) {
+	legacy, err := callprofile.New(callprofile.NewInput{InvitationURL: "https://vk.com/call/join/old-profile", PeerAddress: "vpn.example.test:4443"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := callprofile.Encode(legacy, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ConfigFromOrcheRouteProfile(encoded, "127.0.0.1:19000"); err == nil || err.Error() != "call_transport_workspace_required" {
+		t.Fatalf("legacy profile returned %v", err)
+	}
+}
+
 func TestOrcheRouteProfilePassesAllInvitationLinksToFreeTURN(t *testing.T) {
 	profile := callprofile.Profile{
-		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.Provider,
-		InvitationURL: "https://vk.com/call/join/first", InvitationURLs: []string{"https://vk.ru/call/join/second"},
+		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.WorkspaceProvider,
+		InvitationURL: "https://call.myteam.mail.ru/first", InvitationURLs: []string{"https://call.myteam.mail.ru/second"},
 		PeerAddress: "vpn.example.com:4443", PSK: base64.RawURLEncoding.EncodeToString(make([]byte, 32)),
 		VLESSUUID: "b831381d-6324-4d53-ad4f-8cda48b30811",
 	}
@@ -81,7 +120,7 @@ func TestOrcheRouteProfilePassesAllInvitationLinksToFreeTURN(t *testing.T) {
 	if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 		t.Fatal(err)
 	}
-	if len(config.VK.Links) != 2 || config.VK.Links[1] != "https://vk.com/call/join/second" {
+	if len(config.VK.Links) != 2 || config.VK.Links[1] != "https://call.myteam.mail.ru/second" {
 		t.Fatalf("unexpected FreeTURN links: %#v", config.VK.Links)
 	}
 }
@@ -91,8 +130,8 @@ func TestPacketProfileBecomesObfuscatedAWGTunnelConfig(t *testing.T) {
 	publicKey := base64.StdEncoding.EncodeToString(bytesOf(0x02, 32))
 	obfuscationKey := base64.RawURLEncoding.EncodeToString(bytesOf(0x31, 32))
 	profile := callprofile.Profile{
-		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.Provider,
-		InvitationURL: "https://vk.com/call/join/first", PeerAddress: "vpn.example.com:4443",
+		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.WorkspaceProvider,
+		InvitationURL: "https://call.myteam.mail.ru/first", PeerAddress: "vpn.example.com:4443",
 		PSK: base64.RawURLEncoding.EncodeToString(make([]byte, 32)), VLESSUUID: "b831381d-6324-4d53-ad4f-8cda48b30811",
 		PacketTunnel: &callprofile.PacketTunnel{Carrier: "vk-turn", Mode: "awg",
 			Config:             "[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.77.0.2/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = " + publicKey + "\nAllowedIPs = 0.0.0.0/0\n",
@@ -112,7 +151,7 @@ func TestPacketProfileBecomesObfuscatedAWGTunnelConfig(t *testing.T) {
 	}
 	proxy, tunnel, obf := config["proxy"].(map[string]any), config["tunnel"].(map[string]any), config["obf"].(map[string]any)
 	if config["vk"].(map[string]any)["manualCaptcha"] != false {
-		t.Fatal("packet tunnels must also try automatic CAPTCHA verification first")
+		t.Fatal("packet tunnels must allow an interactive challenge when requested")
 	}
 	if proxy["mode"] != "udp" || proxy["bond"] != false || tunnel["mode"] != "awg" || obf["profile"] != "rtpopus3" {
 		t.Fatalf("unexpected packet config: %#v", config)
@@ -151,8 +190,8 @@ func TestUsesPacketTunnelKeepsLegacyProfilesSeparate(t *testing.T) {
 func encodedProfile(t *testing.T, packet *callprofile.PacketTunnel) string {
 	t.Helper()
 	encoded, err := callprofile.Encode(callprofile.Profile{
-		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.Provider,
-		InvitationURL: "https://vk.com/call/join/first", PeerAddress: "vpn.example.com:4443",
+		Version: callprofile.Version, Transport: callprofile.Transport, Provider: callprofile.WorkspaceProvider,
+		InvitationURL: "https://call.myteam.mail.ru/first", PeerAddress: "vpn.example.com:4443",
 		PSK: base64.RawURLEncoding.EncodeToString(make([]byte, 32)), VLESSUUID: "b831381d-6324-4d53-ad4f-8cda48b30811",
 		PacketTunnel: packet,
 	}, time.Now())

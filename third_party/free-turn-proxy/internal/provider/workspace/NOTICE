@@ -1,0 +1,7 @@
+WorkSpace provider adapted from hackdiaz-dev/free-turn-proxy v5.1.0.
+https://github.com/hackdiaz-dev/free-turn-proxy/tree/v5.1.0/internal/provider/workspace
+Authors: hackdiaz-dev, 1984Enjoyer and upstream contributors.
+Distributed under the Happy Bunny License in ../../../LICENSE.
+
+Compatibility adaptations: retain the existing STUN v3 transport and Go
+toolchain; local solver callback type; random guest name without identity data.

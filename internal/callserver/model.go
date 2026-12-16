@@ -61,6 +61,7 @@ type PublicConfig struct {
 	BackendAddress        string         `json:"backend_address"`
 	InvitationConfigured  bool           `json:"invitation_configured"`
 	InvitationCount       int            `json:"invitation_count"`
+	LegacyInvitation      bool           `json:"legacy_invitation,omitempty"`
 	SubscriptionBaseURL   string         `json:"subscription_base_url,omitempty"`
 	OrdinaryEnabled       bool           `json:"ordinary_enabled"`
 	VLESSListenAddress    string         `json:"vless_listen_address"`
@@ -124,12 +125,14 @@ func (config *Config) Normalize() error {
 	config.TrojanListenAddress = strings.TrimSpace(config.TrojanListenAddress)
 	config.HysteriaListenAddress = strings.TrimSpace(config.HysteriaListenAddress)
 	config.FakeSNI = strings.ToLower(strings.TrimSpace(config.FakeSNI))
+	invitationProvider := ""
 	if config.InvitationURL != "" {
 		invitation, err := callvk.ParseInvitation(config.InvitationURL)
 		if err != nil {
 			return err
 		}
 		config.InvitationURL = invitation.CanonicalURL
+		invitationProvider = invitation.Provider
 	}
 	seenInvitations := map[string]struct{}{}
 	if config.InvitationURL != "" {
@@ -144,6 +147,10 @@ func (config *Config) Normalize() error {
 		if err != nil {
 			return err
 		}
+		if invitationProvider != "" && invitationProvider != invitation.Provider {
+			return fmt.Errorf("call_transport_mixed_providers")
+		}
+		invitationProvider = invitation.Provider
 		if _, exists := seenInvitations[invitation.CanonicalURL]; exists {
 			continue
 		}
@@ -301,9 +308,10 @@ func (config Config) PublicAt(now time.Time) PublicConfig {
 	for _, client := range config.Clients {
 		clients = append(clients, client.PublicAt(now))
 	}
+	provider := invitationProvider(config.InvitationURL)
 	return PublicConfig{Version: config.Version, Enabled: config.Enabled, ListenAddress: config.ListenAddress,
 		PublicEndpoint: config.PublicEndpoint, BackendAddress: config.BackendAddress,
-		InvitationConfigured: config.InvitationURL != "", InvitationCount: boolInt(config.InvitationURL != "") + len(config.InvitationURLs), SubscriptionBaseURL: config.SubscriptionBaseURL,
+		InvitationConfigured: provider == callprofile.WorkspaceProvider, InvitationCount: boolInt(config.InvitationURL != "") + len(config.InvitationURLs), LegacyInvitation: provider == "vk", SubscriptionBaseURL: config.SubscriptionBaseURL,
 		OrdinaryEnabled: config.OrdinaryEnabled, VLESSListenAddress: config.VLESSListenAddress,
 		TrojanListenAddress: config.TrojanListenAddress, HysteriaListenAddress: config.HysteriaListenAddress,
 		FakeSNI: config.FakeSNI, AllowLAN: config.AllowLAN, Clients: clients}

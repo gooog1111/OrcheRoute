@@ -68,7 +68,8 @@ type ProviderOpts struct {
 }
 
 const (
-	ProviderVK = "vk"
+	ProviderVK        = "vk"
+	ProviderWorkspace = "workspace"
 )
 
 type DNSOpts struct {

@@ -6,8 +6,8 @@ An Android VPN client and Linux Server VPN controller built on [Mihomo](https://
 
 ## Downloads
 
-- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.11/OrcheRoute-Android-0.8.11-code97-arm64.apk)
-- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.10/OrcheRoute-Linux-Server-0.8.10-amd64.deb)
+- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Android-0.8.12-code98-arm64.apk)
+- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Linux-Server-0.8.12-amd64.deb)
 - [All releases](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -21,7 +21,7 @@ Requires Android 8.0 or later, without root.
 
 The server list is grouped by subscription. Your manually selected server stays pinned. The notification provides Restart and Disable actions.
 
-For FreeTURN, confirm the VK CAPTCHA when prompted. Drag the window by its header to move it.
+FreeTURN uses a VK WorkSpace invitation with guest access. Complete the WorkSpace verification if prompted. Drag the window by its header to move it.
 
 Use Updates to install new versions. Enable Beta versions for the test channel, or disable it for stable updates.
 
@@ -40,7 +40,7 @@ Required packages: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptabl
 Install on Debian/Ubuntu:
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.10-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.12-amd64.deb
 ```
 
 Open `http://127.0.0.1:19110/` on the server, or `http://SERVER_ADDRESS:19110/` from another device. The installer prints initial credentials and saves them to `/etc/orcheroute/initial-credentials`. Configure HTTPS in Access settings for external access.

@@ -247,7 +247,7 @@ func startLocked(configJSON string, tunFD int, withTunnel bool) error {
 	if cfg.ClientID == "" {
 		return errors.New("clientId is required")
 	}
-	if cfg.VK.ManualCaptcha && currentSink() == nil {
+	if cfg.Provider.Name == config.ProviderWorkspace && cfg.VK.ManualCaptcha && currentSink() == nil {
 		return errors.New("manual captcha requires event sink")
 	}
 	if cfg.Tunnel.Enabled() && !withTunnel {
@@ -255,6 +255,9 @@ func startLocked(configJSON string, tunFD int, withTunnel bool) error {
 	}
 	if withTunnel && cfg.Proxy.Mode == config.ProxyModeTCP {
 		return ErrTCPModeRequiresStart
+	}
+	if cfg.Provider.Name == config.ProviderVK {
+		return session.ErrWorkspaceRequired
 	}
 
 	logger := &sinkLogger{debug: cfg.Log.Debug, buf: sharedLogBuf}
@@ -286,6 +289,9 @@ func startLocked(configJSON string, tunFD int, withTunnel bool) error {
 			ConnectTimeout: connectTimeout,
 			Traffic:        true,
 		},
+	}
+	if cfg.Provider.Name == config.ProviderWorkspace {
+		deps.Options.ConnectTimeout = 60 * time.Second
 	}
 	if parts != nil {
 		deps.LocalPipe = parts.relaySide

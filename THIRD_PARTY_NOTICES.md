@@ -38,9 +38,10 @@ Android-клиент и Linux Server используют библиотечну
 [samosvalishe/free-turn-proxy](https://github.com/samosvalishe/free-turn-proxy)
 как изолированную Go-зависимость. Исходный код проверенной upstream-ревизии
 `fa9549e6e089` хранится в `third_party/free-turn-proxy`; версия интеграции —
-`v3.2.0`. Локальный патч не позволяет отказу CAPTCHA одного VK Call завершать
-другие независимые провайдеры. Дополнительный локальный патч сохраняет статус
-подключения при наличии рабочего потока, даже когда другой ожидает CAPTCHA.
+`v3.2.0`. Провайдер гостевого доступа VK WorkSpace адаптирован из
+[hackdiaz-dev/free-turn-proxy v5.1.0](https://github.com/hackdiaz-dev/free-turn-proxy/tree/v5.1.0/internal/provider/workspace)
+(hackdiaz-dev и 1984Enjoyer); примечания об изменениях находятся в локальном
+файле `internal/provider/workspace/NOTICE` этого модуля.
 Проект распространяется на условиях HBL,
 полный текст лицензии сохранён в локальной копии и включён в пакет.
 
