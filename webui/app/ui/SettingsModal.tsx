@@ -26,7 +26,6 @@ import {
   saveTextFile,
   saveDiagnosticLog,
   scanQr,
-	setAndroidAppUpdateBetaEnabled,
   type DashboardData,
   type AndroidAppUpdateStatus,
   type DnsConfig,
@@ -39,6 +38,8 @@ import { copyText } from "../lib/clipboard";
 import { platformCapabilities } from "../platform/runtime";
 import { ChevronIcon, CloseIcon } from "./Icons";
 import { OperationPanel, type OperationView } from "./OperationPanel";
+import { androidBackPriority } from "../lib/android-back.mjs";
+import { useAndroidBack } from "./useAndroidBack";
 import { themes, type ThemeID } from "./theme";
 import { CallServerPanel } from "./CallServerPanel";
 import { ServerClock } from "./ServerClock";
@@ -243,8 +244,11 @@ export function SettingsModal({
   );
   const [operationCancellable, setOperationCancellable] = useState(false);
   const [operationCancelling, setOperationCancelling] = useState(false);
+  const [operationHidden, setOperationHidden] = useState(false);
+  const [dismissedNetworkStatus, setDismissedNetworkStatus] = useState("");
   const [navEdges, setNavEdges] = useState({ left: false, right: false });
   const platform = platformCapabilities();
+  const android = platform.kind === "android";
   useEffect(() => {
     const fail = (event: Event) => {
       const detail = (event as CustomEvent<{ message?: string }>).detail;
@@ -310,7 +314,7 @@ export function SettingsModal({
   };
 
   useEffect(() => {
-    if (!busy) return;
+    if (!busy || android) return;
     const blockEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -319,7 +323,7 @@ export function SettingsModal({
     };
     window.addEventListener("keydown", blockEscape, true);
     return () => window.removeEventListener("keydown", blockEscape, true);
-  }, [busy]);
+  }, [android, busy]);
 
   useEffect(() => {
     if (!platform.revealFieldsAfterKeyboard) return;
@@ -375,6 +379,7 @@ export function SettingsModal({
               ]
             : ["Сохраняем изменения", "Проверяем ответ", "Обновляем интерфейс"];
     setBusy(true);
+    setOperationHidden(false);
     setOperationCancelling(false);
     setOperationCancellable(platform.cancelLongOperations && (options.waitFor === "subscriptions" || options.waitFor === "servers"));
     setMessage(null);
@@ -606,9 +611,22 @@ export function SettingsModal({
           steps: [],
         }
       : null;
-  const displayedOperation = operationView ?? baseOperation;
+  const networkStatusKey = baseOperation
+    ? `${data?.network?.desired.revision}:${baseOperation.state}:${baseOperation.detail}`
+    : "";
+  const displayedOperation = android
+    ? operationView ? (!operationHidden || (operationView.state === "error" && error) ? operationView : null)
+      : error ? { state: "error" as const, title: "Ошибка настроек", detail: error, step: 0, steps: [] }
+        : networkStatusKey !== dismissedNetworkStatus ? baseOperation : null
+    : operationView ?? baseOperation;
+  const dismissAndroidStatus = () => {
+    if (operationView) setOperationHidden(true);
+    setError(null);
+    if (networkStatusKey) setDismissedNetworkStatus(networkStatusKey);
+  };
   const applyNetwork = () => {
     if (!data?.network || data.network.in_sync) return;
+    if (android && networkStatusKey) setDismissedNetworkStatus(networkStatusKey);
     void run(
       () => actions.applyNetwork(data.network!.desired.revision, true),
       "Сетевой профиль применён и связь проверена.",
@@ -753,7 +771,7 @@ export function SettingsModal({
             )}
           </div>
         </div>
-        {(message || error) && (
+        {(!android ? (message || error) : (message && !operationView && !error)) && (
           <div
             className={`settings-feedback ${error ? "error" : "success"}`}
             role="status"
@@ -763,7 +781,8 @@ export function SettingsModal({
         )}
         <OperationPanel
           operation={displayedOperation}
-          onDismiss={operationView ? () => setOperationView(null) : undefined}
+          modal={android}
+          onDismiss={android ? dismissAndroidStatus : operationView ? () => setOperationView(null) : undefined}
           action={
             operationCancellable && operationView?.state === "running"
               ? {
@@ -877,6 +896,7 @@ function AndroidServerList({ data, busy, run }: {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<Node | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  useAndroidBack(Boolean(deleting || confirmClear), androidBackPriority.dialog, () => { setDeleting(null); setConfirmClear(false); });
   const nodes = (data?.nodes ?? []).filter((node) => node.pool !== "whitelist");
   const subscriptions = data?.subscriptions ?? [];
   const groups = subscriptions.map((source) => ({
@@ -2443,6 +2463,7 @@ const RulePicker = memo(function RulePicker({
   const [query, setQuery] = useState("");
   const [custom, setCustom] = useState("");
   const [open, setOpen] = useState(false);
+  useAndroidBack(platformCapabilities().kind === "android" && open, androidBackPriority.dialog, () => setOpen(false));
   const normalizedQuery = query.trim().toLocaleLowerCase("ru");
   const matches = useMemo(
     () =>
@@ -2959,6 +2980,7 @@ function SubscriptionsForm({
   const [adding, setAdding] = useState(false);
   const [exporting, setExporting] = useState<Subscription | null>(null);
   const [deleting, setDeleting] = useState<Subscription | null>(null);
+  useAndroidBack(platformCapabilities().kind === "android" && deleting !== null, androidBackPriority.dialog, () => setDeleting(null));
   const [copiedID, setCopiedID] = useState<string | null>(null);
   const platform = platformCapabilities();
   const subscriptionUpdate = data?.operations?.subscription_update;
@@ -3391,11 +3413,11 @@ function ComponentsForm({
   const [geoSiteURL, setGeoSiteURL] = useState("");
   const [appUpdate, setAppUpdate] = useState(() => embedded ? getAndroidAppUpdateStatus() : data?.appUpdate ?? null);
 	const updateStatusSync = useRef<ReturnType<typeof createUpdateStatusSync<AndroidAppUpdateStatus>> | null>(null);
-	const runServerUpdate = (action: () => Promise<unknown>, message: string, beta = Boolean(appUpdate?.beta_enabled)) => {
+	const runServerUpdate = (action: () => Promise<unknown>, message: string) => {
 		const sync = updateStatusSync.current;
 		if (!sync || !appUpdate) return;
 		void sync.command(action, {
-			...appUpdate, beta_enabled: beta, state: "checking", active: true, message,
+			...appUpdate, state: "checking", active: true, message,
 			latest_version: undefined, update_available: false, error: undefined,
 		}).catch((error: unknown) => {
 			if (updateStatusSync.current !== sync) return;
@@ -3405,15 +3427,7 @@ function ComponentsForm({
 			} : value);
 		});
 	};
-	const [betaWarning, setBetaWarning] = useState(false);
-	const setBetaChannel = (enabled: boolean) => {
-		if (embedded) {
-			setAndroidAppUpdateBetaEnabled(enabled);
-			setAppUpdate(getAndroidAppUpdateStatus());
-			return;
-		}
-		runServerUpdate(() => actions.setAppUpdateChannel(enabled), "Меняем канал обновлений", enabled);
-	};
+
   useEffect(() => {
     const sync = embedded ? null : createUpdateStatusSync(getServerAppUpdateStatus, setAppUpdate);
     updateStatusSync.current = sync;
@@ -3602,28 +3616,6 @@ function ComponentsForm({
               <small>{Math.round(((appUpdate.current ?? 0) / appUpdate.total) * 100)}%</small>
             </div>
           ) : null}
-          <label className={`toggle-row app-update-channel ${appUpdate?.beta_enabled ? "selected" : ""}`}>
-            <input
-              type="checkbox"
-              checked={Boolean(appUpdate?.beta_enabled)}
-              disabled={Boolean(appUpdate?.active)}
-              onChange={(event) => {
-                if (!event.target.checked) {
-				  setBetaChannel(false);
-                  return;
-                }
-                if (appUpdate?.current_prerelease) {
-				  setBetaChannel(true);
-                  return;
-                }
-                setBetaWarning(true);
-              }}
-            />
-            <span>
-              <strong>Beta-версии</strong>
-              <small>Проверять обновления в тестовом канале</small>
-            </span>
-          </label>
           <ActionBar>
             <span>
               Установлена {appUpdate?.current_version ?? "—"}
@@ -3633,7 +3625,7 @@ function ComponentsForm({
               className="secondary-button"
               type="button"
               disabled={Boolean(appUpdate?.active)}
-              onClick={() => embedded ? checkAndroidAppUpdate() : runServerUpdate(() => actions.checkAppUpdate(Boolean(appUpdate?.beta_enabled)), "Проверяем обновления")}
+              onClick={() => embedded ? checkAndroidAppUpdate() : runServerUpdate(() => actions.checkAppUpdate(), "Проверяем обновления")}
             >
               Проверить обновление
             </button>
@@ -3641,47 +3633,13 @@ function ComponentsForm({
               className="primary-button"
               type="button"
               disabled={Boolean(appUpdate?.active) || appUpdate?.state !== "available"}
-              onClick={() => embedded ? installAndroidAppUpdate() : runServerUpdate(() => actions.installAppUpdate(Boolean(appUpdate?.beta_enabled)), "Запускаем обновление")}
+              onClick={() => embedded ? installAndroidAppUpdate() : runServerUpdate(() => actions.installAppUpdate(), "Запускаем обновление")}
             >
               Скачать и установить
             </button>
           </ActionBar>
         </div>
       )}
-	  {(embedded || appUpdate?.supported) && betaWarning && (
-		<div className="picker-dialog-backdrop" onClick={() => setBetaWarning(false)}>
-		  <div
-			className="picker-dialog subscription-delete-dialog"
-			role="alertdialog"
-			aria-modal="true"
-			aria-labelledby="beta-update-title"
-			onClick={(event) => event.stopPropagation()}
-		  >
-			<strong id="beta-update-title">Включить Beta-версии?</strong>
-			<p className="route-help">
-			  Это тестовая сборка с непроверенными изменениями VPN-автоматики. Возможны
-			  обрывы соединения и ошибки переключения сети. Перед установкой рекомендуется
-			  сохранить важные подписки и маршруты. После подтверждения используйте
-			  обычные кнопки проверки и установки обновления.
-			</p>
-			<ActionBar>
-			  <button className="secondary-button" type="button" onClick={() => setBetaWarning(false)}>
-				Отмена
-			  </button>
-			  <button
-				className="danger"
-				type="button"
-				onClick={() => {
-				  setBetaWarning(false);
-				  setBetaChannel(true);
-				}}
-			  >
-				Понимаю риск, включить Beta
-			  </button>
-			</ActionBar>
-		  </div>
-		</div>
-	  )}
       <div className="editor-card geo-settings-card">
         <strong>GeoIP и GeoSite</strong>
         <p className="route-help">
@@ -3817,7 +3775,7 @@ type SubscriptionPayload = {
 };
 const proxyLinkPattern =
   /^(vless|vmess|trojan|ss|hysteria2|hy2|wireguard|wg|amneziawg|awg):\/\//i;
-const callProfilePattern = /^orcheroute:\/\/call\//i;
+const callProfilePattern = /^orcheroute:\/\/(?:call|telemost)\//i;
 const subscriptionURLPattern = /^https?:\/\//i;
 const wireGuardConfigPattern = /\[\s*interface\s*\][\s\S]*\[\s*peer\s*\]/i;
 const blackTempleSchemePattern = /^blacktemple:\/\//i;
@@ -3989,6 +3947,7 @@ function SubscriptionEditor({
   onCancel: () => void;
   onSave: (payloads: SubscriptionPayload[]) => Promise<void>;
 }) {
+  useAndroidBack(platformCapabilities().kind === "android", androidBackPriority.dialog, onCancel);
   const [name, setName] = useState(item?.name ?? "");
   const [group, setGroup] = useState<"primary" | "emergency">(
     item?.group ?? "primary",
@@ -4237,6 +4196,7 @@ function SubscriptionExportDialog({
   item: Subscription;
   onClose: () => void;
 }) {
+  useAndroidBack(platformCapabilities().kind === "android", androidBackPriority.dialog, onClose);
   const [payload, setPayload] = useState<{
     secret: string;
     links: string[];

@@ -2,14 +2,14 @@ import type { NextConfig } from "next";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-type ReleaseMetadata = { version: string; channel: "stable" | "beta" };
+type ReleaseMetadata = { version: string; channel: "stable" };
 
 const release = JSON.parse(
   readFileSync(resolve(process.cwd(), "../release.json"), "utf8"),
 ) as ReleaseMetadata;
 
-if (!release.version || !["stable", "beta"].includes(release.channel)) {
-  throw new Error("release.json must contain a version and stable/beta channel");
+if (!/^\d+\.\d+\.\d+$/.test(release.version) || release.channel !== "stable") {
+  throw new Error("release.json must describe a stable version");
 }
 
 const nextConfig: NextConfig = {
@@ -19,7 +19,6 @@ const nextConfig: NextConfig = {
   generateBuildId: async () => "orcheroute-static",
   env: {
     NEXT_PUBLIC_ORCHEROUTE_VERSION: release.version,
-    NEXT_PUBLIC_ORCHEROUTE_RELEASE_CHANNEL: release.channel,
   },
 };
 

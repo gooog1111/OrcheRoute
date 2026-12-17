@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/gooog1111/orcheroute/internal/selfupdate"
 )
 
 var installedVersionOnce sync.Once
@@ -43,7 +45,7 @@ func (r *Runtime) RunAppUpdateMonitor(ctx context.Context) {
 			_, value := r.getAppUpdate()
 			current := value.(map[string]any)
 			if !current["active"].(bool) {
-				_, _ = r.startAppUpdate("check", map[string]any{"beta_enabled": current["beta_enabled"]})
+				_, _ = r.startAppUpdate("check")
 			}
 			timer.Reset(6 * time.Hour)
 		}
@@ -63,41 +65,28 @@ func nextAppUpdateCheck(updatedAt int, now time.Time) time.Duration {
 }
 
 func (r *Runtime) getAppUpdate() (int, any) {
-	v := map[string]any{"state": "idle", "message": "Обновления не проверялись", "active": false, "updated_at": 0, "supported": runtime.GOOS == "linux", "beta_enabled": false}
+	v := map[string]any{"state": "idle", "message": "Обновления не проверялись", "active": false, "updated_at": 0, "supported": runtime.GOOS == "linux"}
 	_ = readJSON(filepath.Join(r.Config.StateDirectory, "app-update.json"), &v)
+	latest := stringValue(v["latest_version"])
+	legacyBeta := v["beta_enabled"] == true || (latest != "" && !selfupdate.IsStableVersion(latest))
+	delete(v, "beta_enabled")
+	delete(v, "current_prerelease")
+	if legacyBeta {
+		delete(v, "latest_version")
+		delete(v, "update_available")
+		delete(v, "error")
+		if !containsString([]string{"backup", "checking", "downloading", "installing"}, stringValue(v["state"])) {
+			v["state"], v["message"], v["updated_at"] = "idle", "Обновления не проверялись", 0
+		}
+	}
 	if version := currentPackageVersion(); version != "" {
 		v["current_version"] = version
-		v["current_prerelease"] = strings.Contains(version, "-")
 	}
-	v["active"] = containsString([]string{"checking", "downloading", "installing"}, stringValue(v["state"]))
+	v["active"] = containsString([]string{"backup", "checking", "downloading", "installing"}, stringValue(v["state"]))
 	return 200, v
 }
 
-func (r *Runtime) saveAppUpdateChannel(body map[string]any) (int, any) {
-	enabled, ok := body["beta_enabled"].(bool)
-	if !ok {
-		return 400, map[string]any{"error": "invalid_update_channel"}
-	}
-	_, value := r.getAppUpdate()
-	current := value.(map[string]any)
-	if current["active"] == true {
-		return 409, map[string]any{"error": "app_update_in_progress"}
-	}
-	current["beta_enabled"] = enabled
-	current["state"] = "idle"
-	current["message"] = map[bool]string{true: "Выбран канал Beta", false: "Выбран канал Stable"}[enabled]
-	current["active"] = false
-	current["updated_at"] = time.Now().Unix()
-	delete(current, "latest_version")
-	delete(current, "update_available")
-	delete(current, "error")
-	if err := atomicJSON(filepath.Join(r.Config.StateDirectory, "app-update.json"), current); err != nil {
-		return backendError(err)
-	}
-	return 200, current
-}
-
-func (r *Runtime) startAppUpdate(action string, body map[string]any) (int, any) {
+func (r *Runtime) startAppUpdate(action string) (int, any) {
 	if runtime.GOOS != "linux" {
 		return 409, map[string]any{"error": "deb_update_unsupported"}
 	}
@@ -106,11 +95,7 @@ func (r *Runtime) startAppUpdate(action string, body map[string]any) (int, any) 
 		return 409, map[string]any{"error": "app_update_in_progress"}
 	}
 	args := []string{"--action", action, "--state-dir", r.Config.StateDirectory}
-	if enabled, _ := body["beta_enabled"].(bool); enabled {
-		args = append(args, "--beta")
-	}
-	beta, _ := body["beta_enabled"].(bool)
-	if err := atomicJSON(filepath.Join(r.Config.StateDirectory, "app-update.json"), map[string]any{"state": "checking", "message": "Запускаем проверку обновления", "active": true, "beta_enabled": beta, "updated_at": time.Now().Unix()}); err != nil {
+	if err := atomicJSON(filepath.Join(r.Config.StateDirectory, "app-update.json"), map[string]any{"state": "checking", "message": "Запускаем проверку обновления", "active": true, "updated_at": time.Now().Unix()}); err != nil {
 		return backendError(err)
 	}
 	cmd := exec.Command(r.Config.SelfUpdateBinary, args...)

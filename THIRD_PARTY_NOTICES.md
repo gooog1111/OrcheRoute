@@ -80,3 +80,10 @@ Android-клиент и Linux Server используют библиотечну
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 > FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 > IN THE SOFTWARE.
+
+## olcRTC (Телемост)
+
+- проект: [openlibrecommunity/olcrtc](https://github.com/openlibrecommunity/olcrtc);
+- используемая ревизия: [ghostlane-project/olcrtc](https://github.com/ghostlane-project/olcrtc/tree/353c5eb0ea1f6f09e778c2a303ff13a3ad0998e3);
+- авторы: участники olcRTC и форка Ghostlane;
+- лицензия: Apache License 2.0; полный текст находится в `LICENSE` указанной ревизии и в `/usr/share/common-licenses/Apache-2.0` в Debian.

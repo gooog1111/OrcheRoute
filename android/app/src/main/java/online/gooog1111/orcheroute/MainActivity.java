@@ -147,11 +147,23 @@ public final class MainActivity extends ComponentActivity {
         handleFreeTURNCaptcha(getIntent().getStringExtra(EXTRA_FREETURN_CAPTCHA));
         ViewCompat.requestApplyInsets(root);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            private boolean waitingForPage;
+
             @Override
             public void handleOnBackPressed() {
-                if (vkCaptchaDialog != null && vkCaptchaDialog.isOpen()) vkCaptchaDialog.close(true);
-                else if (webView != null && webView.canGoBack()) webView.goBack();
-                else MainActivity.this.finish();
+                if (vkCaptchaDialog != null && vkCaptchaDialog.isOpen()) {
+                    vkCaptchaDialog.close(true);
+                    return;
+                }
+                WebView page = webView;
+                if (waitingForPage || page == null || isDestroyed()) return;
+                waitingForPage = true;
+                page.evaluateJavascript("!window.dispatchEvent(new Event('orcheroute:back', {cancelable: true}))", handled -> {
+                    waitingForPage = false;
+                    if (webView != page || isDestroyed() || !"false".equals(handled)) return;
+                    if (page.canGoBack()) page.goBack();
+                    else MainActivity.this.finish();
+                });
             }
         });
         webView.loadUrl("https://" + APP_HOST + "/index.html");
@@ -643,10 +655,6 @@ public final class MainActivity extends ComponentActivity {
 			return appUpdater.downloadAndInstall();
 		}
 
-		@JavascriptInterface
-		public boolean setAppUpdateBetaEnabled(boolean enabled) {
-			return appUpdater.setBetaEnabled(enabled);
-		}
     }
 
     private static WebResourceResponse json(int status, String value) {

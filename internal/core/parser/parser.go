@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gooog1111/orcheroute/components/telemostbridge/wire"
 	"github.com/gooog1111/orcheroute/internal/nodes"
 	"github.com/gooog1111/orcheroute/internal/subscriptions"
 )
@@ -42,7 +43,7 @@ func IsShareLink(value string) bool {
 	lower := strings.ToLower(strings.TrimSpace(value))
 	for _, prefix := range []string{
 		"vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "hy2://",
-		"wireguard://", "wg://", "amneziawg://", "awg://", "orcheroute://call/",
+		"wireguard://", "wg://", "amneziawg://", "awg://", "orcheroute://call/", wire.Prefix,
 	} {
 		if strings.HasPrefix(lower, prefix) {
 			return true

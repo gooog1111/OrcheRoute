@@ -19,6 +19,12 @@ import (
 	callprofile "github.com/gooog1111/orcheroute/internal/calltransport/profile"
 )
 
+// NewTelemostCertificate creates a separate TLS identity for the private room
+// gateway so rotating it does not change any ordinary protocol credentials.
+func NewTelemostCertificate() (string, string, error) {
+	return selfSignedCertificate("orcheroute-egress.invalid", time.Now())
+}
+
 func (manager *Manager) ensureServerIdentityLocked(config *Config) (bool, error) {
 	changed := false
 	if config.RealityPrivateKey == "" || config.RealityPublicKey == "" {

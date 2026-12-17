@@ -195,7 +195,7 @@ final class MobileRuntime {
         catch (JSONException error) { refreshError = readable(error); }
 		try {
 			JSONObject selected = repository.activeNode(allowlistRouteOverride);
-			if (isFreeTURNNode(selected)) repository.confirmFreeTURNNode(connectedNodeID);
+			if (selected != null && TelemostClient.requiresActivation(selected.optJSONObject("proxy"))) repository.confirmFreeTURNNode(connectedNodeID);
 		} catch (JSONException error) { refreshError = readable(error); }
         message = "Подключено через " + nodeName;
         finishNetworkApply();
@@ -481,11 +481,24 @@ final class MobileRuntime {
 			return new EngineProfile(config, node.optString("display_name", "FreeTURN"),
 					node.optString("id"), node.optString("pool", "primary"), transportProfile);
 		}
+        JSONObject proxy = node.getJSONObject("proxy");
+        if ("telemost".equals(proxy.optString("type"))) {
+            if (!TelemostClient.available()) throw new IllegalStateException("Телемост не включён в эту сборку");
+            String profile = proxy.getString("profile");
+            return new EngineProfile(null, node.optString("display_name", "Телемост"), node.optString("id"),
+                    node.optString("pool", "primary"), profile, true);
+        }
         JSONObject built = new JSONObject(Mobilecore.buildMobileProxyConfigWithNetwork(
-                node.getJSONObject("proxy").toString(), repository.routesForEngine(false), repository.activeDNSForEngine()));
+                proxy.toString(), repository.routesForEngine(false), repository.activeDNSForEngine()));
         if (!built.optBoolean("ok")) throw new IllegalStateException(coreError(built));
         String config = built.getJSONObject("result").getString("config");
         return new EngineProfile(config, node.optString("display_name"), node.optString("id"), node.optString("pool"), "");
+    }
+
+    synchronized String telemostEngineConfig(String profile, String adapterState) throws Exception {
+        JSONObject built = new JSONObject(TelemostClient.config(profile, adapterState, repository.routesForEngine(false), repository.activeDNSForEngine()));
+        if (!built.optBoolean("ok")) throw new IllegalStateException(coreError(built));
+        return built.getJSONObject("result").getString("config");
     }
 
     private void materializeFreeTURNProfiles(JSONObject created, JSONObject payload) throws JSONException {
@@ -493,13 +506,13 @@ final class MobileRuntime {
         JSONObject decoded = new JSONObject(Mobilecore.decodeSubscriptionBody(payload.optString("secret")));
         JSONArray links = decoded.optJSONArray("result");
         if (links == null || links.length() == 0) return;
-        JSONObject parsed = new JSONObject(Mobilecore.parseSubscription(links.toString(), sourceKey(created.getString("id"))));
+        JSONObject parsed = new JSONObject(TelemostClient.parse(links.toString(), sourceKey(created.getString("id"))));
         if (!parsed.optBoolean("ok")) return;
         JSONArray all = parsed.getJSONObject("result").getJSONArray("proxies");
         JSONArray freeturn = new JSONArray();
         for (int i = 0; i < all.length(); i++) {
             JSONObject proxy = all.optJSONObject(i);
-            if (proxy != null && "freeturn".equals(proxy.optString("type"))) freeturn.put(proxy);
+            if (TelemostClient.requiresActivation(proxy)) freeturn.put(proxy);
         }
         if (freeturn.length() > 0) repository.materializeFreeTURNNodes(created.getString("id"), freeturn, links);
     }
@@ -520,12 +533,17 @@ final class MobileRuntime {
         final String nodeID;
         final String pool;
         final String freeTURNProfile;
+        final boolean telemost;
         EngineProfile(String config, String nodeName, String nodeID, String pool) { this(config, nodeName, nodeID, pool, ""); }
         EngineProfile(String config, String nodeName, String nodeID, String pool, String freeTURNProfile) {
-            this.config = config; this.nodeName = nodeName; this.nodeID = nodeID; this.pool = pool; this.freeTURNProfile = freeTURNProfile;
+            this(config, nodeName, nodeID, pool, freeTURNProfile, false);
         }
-        boolean proxy() { return config != null; }
-        boolean freeTURN() { return freeTURNProfile != null && !freeTURNProfile.isEmpty(); }
+        EngineProfile(String config, String nodeName, String nodeID, String pool, String freeTURNProfile, boolean telemost) {
+            this.config = config; this.nodeName = nodeName; this.nodeID = nodeID; this.pool = pool; this.freeTURNProfile = freeTURNProfile;
+            this.telemost = telemost;
+        }
+        boolean proxy() { return config != null || telemost; }
+        boolean freeTURN() { return !telemost && freeTURNProfile != null && !freeTURNProfile.isEmpty(); }
         boolean packetTunnel() { return freeTURN() && Freeturnbridge.usesPacketTunnel(freeTURNProfile); }
     }
 
@@ -613,14 +631,14 @@ final class MobileRuntime {
                         links = fetchResult.getJSONArray("links");
                         repository.updateDetectedParser(id, fetchResult.optString("parser", item.optString("parser", "standard")));
                     }
-                    JSONObject parsed = new JSONObject(Mobilecore.parseSubscription(links.toString(), sourceKey(id)));
+                    JSONObject parsed = new JSONObject(TelemostClient.parse(links.toString(), sourceKey(id)));
                     if (!parsed.optBoolean("ok")) throw new IllegalStateException(coreError(parsed));
                     JSONArray proxies = parsed.getJSONObject("result").getJSONArray("proxies");
                     if (proxies.length() == 0) throw new IllegalStateException("Подписка не содержит поддерживаемых серверов");
 					JSONArray freeturn = new JSONArray(), testable = new JSONArray();
 					for (int index = 0; index < proxies.length(); index++) {
 						JSONObject proxy = proxies.getJSONObject(index);
-						if ("freeturn".equals(proxy.optString("type"))) freeturn.put(proxy);
+						if (TelemostClient.requiresActivation(proxy)) freeturn.put(proxy);
 						else testable.put(proxy);
 					}
 					if (testable.length() == 0 && freeturn.length() > 0) {

@@ -24,10 +24,11 @@ func (manager *Manager) encodeSubscriptionLocked(client Client) (string, error) 
 		profiles = append(profiles, callURI)
 	}
 	if !manager.data.OrdinaryEnabled {
+		profiles = manager.appendTelemostLocked(profiles, client)
 		if len(profiles) == 0 {
 			return "", fmt.Errorf("call_transport_workspace_required")
 		}
-		return profiles[0], nil
+		return strings.Join(profiles, "\n"), nil
 	}
 	host, _, err := net.SplitHostPort(manager.data.PublicEndpoint)
 	if err != nil || host == "" {
@@ -62,7 +63,7 @@ func (manager *Manager) encodeSubscriptionLocked(client Client) (string, error) 
 
 	hy2Query := url.Values{"sni": {manager.data.FakeSNI}, "fingerprint": {fingerprint}, "pinSHA256": {fingerprint}}
 	profiles = append(profiles, (&url.URL{Scheme: "hysteria2", User: url.User(protocolPassword(client.Profile.PSK, "hysteria2")), Host: net.JoinHostPort(host, hy2Port), RawQuery: hy2Query.Encode(), Fragment: name + " · Hysteria2"}).String())
-	return strings.Join(profiles, "\n"), nil
+	return strings.Join(manager.appendTelemostLocked(profiles, client), "\n"), nil
 }
 
 func certificateFingerprint(certificate string) (string, error) {

@@ -379,14 +379,13 @@ final class MobileRepository {
         for (int i = 0; i < stored.length(); i++) {
             JSONObject existing = stored.getJSONObject(i);
             JSONObject proxy = existing.optJSONObject("proxy");
-            if (id.equals(existing.optString("source_id")) && proxy != null
-                    && "freeturn".equals(proxy.optString("type"))) continue;
+            if (id.equals(existing.optString("source_id")) && TelemostClient.requiresActivation(proxy)) continue;
             nodes.put(existing);
         }
         root.put("nodes", nodes);
         for (int i = 0; i < proxies.length(); i++) {
             JSONObject proxy = proxies.optJSONObject(i);
-            if (proxy == null || !"freeturn".equals(proxy.optString("type"))) continue;
+            if (!TelemostClient.requiresActivation(proxy)) continue;
             String nodeID = proxy.optString("name", id + "-freeturn-" + (i + 1));
             nodes.put(new JSONObject()
                     .put("id", nodeID)
@@ -421,8 +420,7 @@ final class MobileRepository {
     synchronized void confirmFreeTURNNode(String id) throws JSONException {
         JSONObject node = findNode(id);
         if (node == null) node = findWhitelistNode(id);
-        if (node == null || !"freeturn".equals(node.optJSONObject("proxy") == null
-                ? "" : node.optJSONObject("proxy").optString("type"))) return;
+        if (node == null || !TelemostClient.requiresActivation(node.optJSONObject("proxy"))) return;
         node.put("alive", true).put("activation_required", false).put("last_tested_at", now());
         save();
     }
@@ -439,7 +437,7 @@ final class MobileRepository {
             for (int i = 0; i < nodes.length(); i++) {
                 JSONObject node = nodes.optJSONObject(i);
                 JSONObject proxy = node == null ? null : node.optJSONObject("proxy");
-                if (proxy == null || !"freeturn".equals(proxy.optString("type"))) continue;
+                if (!TelemostClient.requiresActivation(proxy)) continue;
                 if (node.optBoolean("alive", false) || !node.optBoolean("activation_required", false)) {
                     try {
                         node.put("alive", false).put("activation_required", true);
@@ -655,7 +653,7 @@ final class MobileRepository {
         if (!whitelistMode) return activeNode();
 		JSONObject manual = findNode(root.optString("selected_node", ""));
 		if ("manual".equals(mode()) && manual != null && manual.optJSONObject("proxy") != null
-				&& "freeturn".equals(manual.optJSONObject("proxy").optString("type"))) {
+				&& TelemostClient.requiresActivation(manual.optJSONObject("proxy"))) {
 			return new JSONObject(manual.toString());
 		}
         return whitelistTransitionLocked(new JSONObject().put("operation", "active"));
@@ -765,7 +763,7 @@ final class MobileRepository {
         }
         if (subscription != null) for (int i = 0; i < activationProxies.length(); i++) {
             JSONObject proxy = activationProxies.optJSONObject(i);
-            if (proxy == null || !"freeturn".equals(proxy.optString("type"))) continue;
+            if (!TelemostClient.requiresActivation(proxy)) continue;
             JSONObject node = new JSONObject().put("display_name", displayName(proxy, nodes.length() + 1))
                     .put("origin_pool", subscription.optString("group", "primary"))
                     .put("priority", nodes.length() + 1).put("alive", false).put("activation_required", true)

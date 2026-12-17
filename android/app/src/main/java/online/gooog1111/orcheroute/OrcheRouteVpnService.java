@@ -85,6 +85,8 @@ public final class OrcheRouteVpnService extends VpnService {
     private ScheduledFuture<?> identityMonitor;
     private volatile String notificationNode = "";
     private volatile boolean freeTURNActive;
+    private volatile boolean telemostActive;
+    private final AtomicBoolean telemostFailureReported = new AtomicBoolean(false);
     private volatile boolean packetTunnelActive;
     private final AtomicBoolean freeTurnRecoveryTriggered = new AtomicBoolean(false);
     private final FreeTurnUnderlayPolicy underlayPolicy = new FreeTurnUnderlayPolicy();
@@ -243,11 +245,16 @@ public final class OrcheRouteVpnService extends VpnService {
             MobileRuntime.EngineProfile profile = runtime.engineProfile();
             Log.i("OrcheRouteEngine", "profile selected proxy=" + profile.proxy() + " node=" + profile.nodeName);
             boolean packetTunnel = profile.packetTunnel();
+            String engineConfig = profile.config;
+			if (profile.telemost) {
+                String adapterState = TelemostClient.start(profile.freeTURNProfile, this::protectAndBind, () -> stopping);
+                engineConfig = runtime.telemostEngineConfig(profile.freeTURNProfile, adapterState);
+			}
 			if (profile.freeTURN() && !packetTunnel) startFreeTURN(profile.freeTURNProfile);
             if (!packetTunnel) {
                 requireOk(Mobilecore.engineInit(home.getAbsolutePath(), fd -> protectAndBind((int) fd)));
                 Log.i("OrcheRouteEngine", "native engine initialized");
-                requireOk(Mobilecore.engineLoadConfig(profile.proxy() ? profile.config : DIRECT_TEST_CONFIG));
+                requireOk(Mobilecore.engineLoadConfig(profile.proxy() ? engineConfig : DIRECT_TEST_CONFIG));
                 Log.i("OrcheRouteEngine", "configuration loaded");
             }
             if (stopping) return;
@@ -290,6 +297,8 @@ public final class OrcheRouteVpnService extends VpnService {
                 descriptor = null;
                 if (!packetTunnel) requireOk(Mobilecore.engineStartTun(engineFd, "gvisor", tunGateway, "172.19.0.2"));
                 packetTunnelActive = packetTunnel;
+                telemostFailureReported.set(false);
+                telemostActive = profile.telemost;
                 connected = true;
                 consecutiveWhitelistHealthFailures = 0;
                 proxyConnectedAtElapsedMs = SystemClock.elapsedRealtime();
@@ -371,6 +380,8 @@ public final class OrcheRouteVpnService extends VpnService {
             closeVpnInterface();
 			if (!packetTunnelActive) Mobilecore.engineStopTun();
 			stopFreeTURN();
+            TelemostClient.stop();
+            telemostActive = false;
             setUnderlyingNetworks(null);
             connected = false;
             consecutiveWhitelistHealthFailures = 0;
@@ -527,6 +538,18 @@ public final class OrcheRouteVpnService extends VpnService {
 
     private void updateTrafficNotification() {
         if (!connected || stopping) return;
+        if (telemostActive) {
+            try {
+                String transportState = TelemostClient.currentStatus();
+                if ("failed".equals(transportState) || "stopped".equals(transportState)) {
+                    if (telemostFailureReported.compareAndSet(false, true)) {
+                        MobileRuntime.get(this).onTransportError("Связь с Телемостом потеряна. Повторите подключение.");
+                        showWaiting("Связь с Телемостом потеряна");
+                    }
+                    return;
+                }
+            } catch (Exception ignored) { }
+        }
         checkFreeTURNUnderlay(false);
         try {
             long download;

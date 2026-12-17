@@ -4,13 +4,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { actions, getAndroidAppUpdateStatus, installAndroidAppUpdate, loadDashboard, loadLiveDashboard, type AndroidAppUpdateStatus, type ConnectionIdentity, type DashboardData, type Node } from "../lib/api";
 import { platformCapabilities } from "../platform/runtime";
 import { mobileConnectionView } from "../lib/mobile-connection.mjs";
-import { releaseBranding } from "../platform/release";
+import { androidBackPriority } from "../lib/android-back.mjs";
 import { ChevronIcon, CloseIcon, GlobeIcon, PowerIcon, RefreshIcon, RouteIcon, ServerIcon, SettingsIcon } from "./Icons";
 import { SettingsModal as EditableSettingsModal, type SettingsTab } from "./SettingsModal";
 import { OperationPanel, type OperationView } from "./OperationPanel";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 import { ServerClock } from "./ServerClock";
 import { defaultTheme, isThemeID, themeStorageKey, type ThemeID } from "./theme";
+import { useAndroidBack } from "./useAndroidBack";
 
 
 const statusText: Record<string, string> = {
@@ -60,10 +61,12 @@ function identityText(identity?: ConnectionIdentity) {
 
 export function Dashboard() {
   const platform = platformCapabilities();
+  const android = platform.kind === "android";
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dismissedDashboardError, setDismissedDashboardError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<SettingsTab>("general");
   const [operationView, setOperationView] = useState<OperationView | null>(null);
@@ -79,6 +82,8 @@ export function Dashboard() {
   const [themeReady, setThemeReady] = useState(false);
   const dataRef = useRef<DashboardData | null>(null);
   const refreshInFlight = useRef(false);
+
+  useAndroidBack(android && settingsOpen, androidBackPriority.settings, () => setSettingsOpen(false));
 
   useEffect(() => { dataRef.current = data; }, [data]);
 
@@ -112,6 +117,7 @@ export function Dashboard() {
       dataRef.current = next;
       setData(next);
       setError(null);
+      setDismissedDashboardError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось получить состояние");
     } finally {
@@ -132,15 +138,15 @@ export function Dashboard() {
 
   useEffect(() => {
     if (!settingsOpen) return;
-    const close = (event: KeyboardEvent) => event.key === "Escape" && setSettingsOpen(false);
+    const close = (event: KeyboardEvent) => !event.defaultPrevented && event.key === "Escape" && setSettingsOpen(false);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", close);
+    if (!android) window.addEventListener("keydown", close);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", close);
+      if (!android) window.removeEventListener("keydown", close);
     };
-  }, [settingsOpen]);
+  }, [android, settingsOpen]);
 
   useEffect(() => {
     if (operationView?.state !== "success") return;
@@ -227,6 +233,7 @@ export function Dashboard() {
     const target = !enabled;
     setBusy(true);
     setError(null);
+    setDismissedDashboardError(null);
     setOperationView({ state: "running", title: target ? "Включаем OrcheRoute" : "Выключаем OrcheRoute", detail: "Передаём команду службе…", step: 0, steps: ["Отправляем команду", target ? "Подключаем VPN" : "Останавливаем VPN", "Проверяем соединение"] });
     try {
       await actions.setEnabled(target);
@@ -273,7 +280,7 @@ export function Dashboard() {
       <header className="topbar">
         <a className="brand" href="#" aria-label="OrcheRoute">
           <span className="brand-mark"><span /><span /><span /></span>
-          <span><strong>OrcheRoute {releaseBranding.badge && <em className="brand-beta">{releaseBranding.badge}</em>}</strong><small>traffic orchestration</small></span>
+          <span><strong>OrcheRoute</strong><small>traffic orchestration</small></span>
         </a>
         <div className="topbar-actions">
           <button className="icon-button" type="button" disabled={busy} onClick={() => setSettingsOpen(true)} aria-label="Открыть настройки">
@@ -354,10 +361,16 @@ export function Dashboard() {
         )}
       </section>
 
-      {error && <div className="toast" role="alert"><span>{error}</span><button type="button" onClick={() => setError(null)}>Закрыть</button></div>}
+      {error && !android && <div className="toast" role="alert"><span>{error}</span><button type="button" onClick={() => setError(null)}>Закрыть</button></div>}
       <OperationPanel
-        operation={operationView ?? whitelistOperation}
-        onDismiss={operationView ? () => setOperationView(null) : undefined}
+        operation={operationView ?? whitelistOperation ?? (android && !settingsOpen && error && dismissedDashboardError !== error ? {
+          state: "error", title: "Не удалось получить состояние", detail: error, step: 0, steps: [],
+        } : null)}
+        modal={android}
+        onDismiss={operationView ? () => {
+          if (android && operationView.state === "error") setDismissedDashboardError(error ?? operationView.detail);
+          setOperationView(null);
+        } : android && !whitelistOperation && error ? () => setDismissedDashboardError(error) : undefined}
         action={platform.controlWhitelistScan && whitelistOperation && !operationView ? {
           label: stoppingWhitelist ? "Останавливаем" : "Остановить",
           onClick: () => void stopWhitelistScan(),
@@ -395,6 +408,7 @@ function AppUpdatePrompt({
   onLater: () => void;
   onInstall: () => void;
 }) {
+  useAndroidBack(true, androidBackPriority.dialog, onLater);
   const progress = update.total
     ? Math.min(100, Math.round(((update.current ?? 0) / update.total) * 100))
     : 0;
@@ -406,7 +420,6 @@ function AppUpdatePrompt({
       <section className="picker-dialog subscription-delete-dialog app-update-prompt" role="alertdialog" aria-modal="true" aria-labelledby="app-update-title">
         <header>
           <div>
-            <small>{update.channel === "beta" ? "BETA-КАНАЛ" : "STABLE-КАНАЛ"}</small>
             <strong id="app-update-title">Доступно обновление OrcheRoute</strong>
           </div>
         </header>
@@ -416,9 +429,6 @@ function AppUpdatePrompt({
             <strong>→</strong>
             <span>{update.latest_version}</span>
           </div>
-          {update.channel === "beta" && (
-            <p className="app-update-warning">Это тестовая версия. Возможны ошибки VPN и переключения сети.</p>
-          )}
           <p>{update.error || update.message}</p>
           {downloading && update.total ? (
             <div className="operation-progress-wrap">

@@ -39,11 +39,13 @@ type UpdateClientInput struct {
 }
 
 type Manager struct {
-	mu   sync.Mutex
-	path string
-	now  func() time.Time
-	rand interface{ Read([]byte) (int, error) }
-	data Config
+	mu            sync.Mutex
+	path          string
+	now           func() time.Time
+	rand          interface{ Read([]byte) (int, error) }
+	data          Config
+	telemost      map[string]provisionedTelemost
+	telemostMeter map[string]*telemostMeter
 }
 
 type RuntimeSnapshot struct {
@@ -173,6 +175,7 @@ func (manager *Manager) updateConfig(input Config, invitationProvided, invitatio
 		return PublicConfig{}, err
 	}
 	manager.data = input
+	manager.pruneTelemostLocked()
 	return input.PublicAt(manager.now()), nil
 }
 
@@ -281,6 +284,7 @@ func (manager *Manager) UpdateClient(id string, input UpdateClientInput) (Client
 			return Client{}, err
 		}
 		manager.data = candidate
+		manager.pruneTelemostLocked()
 		return *client, nil
 	}
 	return Client{}, fmt.Errorf("call_server_client_not_found")
@@ -327,6 +331,7 @@ func (manager *Manager) DeleteClient(id string) error {
 		return err
 	}
 	manager.data = candidate
+	manager.withdrawTelemostLocked(id)
 	return nil
 }
 
@@ -465,6 +470,9 @@ func (manager *Manager) RecordTraffic(_ context.Context, id string, rx, tx uint6
 			return err
 		}
 		manager.data = candidate
+		if !client.AvailableAt(manager.now()) {
+			manager.withdrawTelemostLocked(id)
+		}
 		return nil
 	}
 	return fmt.Errorf("call_server_client_not_found")

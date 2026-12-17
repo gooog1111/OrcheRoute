@@ -2,7 +2,6 @@ package online.gooog1111.orcheroute;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -33,20 +32,16 @@ import java.util.regex.Pattern;
 
 final class AppUpdater {
 	private static final String STABLE_MANIFEST_URL = "https://github.com/gooog1111/OrcheRoute/releases/latest/download/android-update.json";
-	private static final String BETA_MANIFEST_URL = "https://github.com/gooog1111/OrcheRoute/releases/download/android-beta/android-update.json";
 	private static final String PREFERENCES = "orcheroute_app_update";
 	private static final String BETA_ENABLED = "beta_enabled";
     private static final Pattern VERSION_CODE_PATTERN = Pattern.compile("(?:code|vc)([0-9]+)", Pattern.CASE_INSENSITIVE);
     private static final long MAX_APK_BYTES = 256L * 1024L * 1024L;
     private final MainActivity activity;
-	private final SharedPreferences preferences;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final String currentVersion;
     private final long currentVersionCode;
     private String state = "idle", message = "Обновление приложения ещё не проверялось", error = "";
     private String latestVersion = "", downloadURL = "", expectedSHA256 = "";
-	private String channel = "stable";
-	private boolean betaEnabled;
     private int latestVersionCode;
     private long current, total;
     private boolean active;
@@ -62,9 +57,7 @@ final class AppUpdater {
             code = PackageInfoCompat.getLongVersionCode(installed);
         } catch (PackageManager.NameNotFoundException ignored) { }
         currentVersion = version; currentVersionCode = code;
-		preferences = activity.getSharedPreferences(PREFERENCES, 0);
-		betaEnabled = preferences.getBoolean(BETA_ENABLED, currentVersion.contains("-"));
-		channel = betaEnabled ? "beta" : "stable";
+		activity.getSharedPreferences(PREFERENCES, 0).edit().remove(BETA_ENABLED).apply();
 		check();
     }
 
@@ -74,9 +67,6 @@ final class AppUpdater {
                     .put("state", state).put("message", message).put("active", active)
                     .put("current_version", currentVersion)
 					.put("current_version_code", currentVersionCode)
-					.put("current_prerelease", currentVersion.contains("-"))
-					.put("beta_enabled", betaEnabled)
-					.put("channel", channel)
                     .put("current", current).put("total", total);
             if (!latestVersion.isEmpty()) result.put("latest_version", latestVersion).put("latest_version_code", latestVersionCode);
             if (!error.isEmpty()) result.put("error", error);
@@ -86,43 +76,20 @@ final class AppUpdater {
 
     synchronized boolean check() {
         if (closed || active) return false;
-		final boolean beta = betaEnabled;
-		channel = beta ? "beta" : "stable";
-        set("checking", beta ? "Проверяем обновления Beta" : "Проверяем обновления Stable", "", true, 0, 0);
+        set("checking", "Проверяем обновления", "", true, 0, 0);
         worker.execute(() -> {
-			try { loadManifest(beta); }
+			try { loadManifest(); }
             catch (Throwable failure) { fail(failure); }
         });
         return true;
     }
 
     synchronized boolean downloadAndInstall() {
-		return downloadAndInstall(betaEnabled);
-	}
-
-	synchronized boolean setBetaEnabled(boolean enabled) {
-		if (closed || active) return false;
-		betaEnabled = enabled;
-		channel = enabled ? "beta" : "stable";
-		preferences.edit().putBoolean(BETA_ENABLED, enabled).apply();
-		latestVersion = "";
-		latestVersionCode = 0;
-		downloadURL = "";
-		expectedSHA256 = "";
-		current = 0;
-		total = 0;
-		pendingAPK = null;
-		set("idle", enabled ? "Выбраны обновления Beta" : "Выбраны обновления Stable", "", false, 0, 0);
-		return true;
-	}
-
-	private synchronized boolean downloadAndInstall(boolean beta) {
         if (closed || active) return false;
-		channel = beta ? "beta" : "stable";
-		set("checking", beta ? "Проверяем доступную Beta-версию" : "Проверяем обновление перед загрузкой", "", true, 0, 0);
+        set("checking", "Проверяем обновление перед загрузкой", "", true, 0, 0);
         worker.execute(() -> {
             try {
-				loadManifest(beta);
+				loadManifest();
                 synchronized (this) {
                     if (latestVersionCode <= currentVersionCode) return;
                     set("downloading", "Загружаем APK", "", true, 0, total);
@@ -149,10 +116,11 @@ final class AppUpdater {
         requestInstall(apk);
     }
 
-	private void loadManifest(boolean beta) throws Exception {
-		JSONObject manifest = readJSON(beta ? BETA_MANIFEST_URL : STABLE_MANIFEST_URL);
-		if (manifest.optBoolean("prerelease", false) != beta) throw new SecurityException("Канал manifest не совпадает с выбранным каналом обновления");
-		JSONObject release = new JSONObject().put("tag_name", manifest.getString("tag_name"))
+	private void loadManifest() throws Exception {
+		JSONObject manifest = readJSON(STABLE_MANIFEST_URL);
+		String tag = manifest.getString("tag_name");
+		if (manifest.optBoolean("prerelease", false) || !tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+")) throw new SecurityException("Манифест не относится к стабильному выпуску");
+		JSONObject release = new JSONObject().put("tag_name", tag)
 				.put("assets", new JSONArray().put(new JSONObject()
 						.put("name", manifest.getString("asset_name"))
 						.put("browser_download_url", manifest.getString("download_url"))
@@ -166,13 +134,12 @@ final class AppUpdater {
             if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".apk") &&
                     name.toLowerCase(java.util.Locale.ROOT).contains("arm64")) { asset = candidate; break; }
         }
-		if (asset == null) throw new Exception(beta ? "В Beta release нет Android arm64 APK" : "В latest release нет Android arm64 APK");
+		if (asset == null) throw new Exception("В стабильном выпуске нет Android arm64 APK");
         Matcher code = VERSION_CODE_PATTERN.matcher(asset.getString("name"));
         if (!code.find()) throw new Exception("Имя APK не содержит code<versionCode>");
         int versionCode = Integer.parseInt(code.group(1));
         String url = asset.getString("browser_download_url");
-        URL parsed = new URL(url);
-        if (!"https".equals(parsed.getProtocol()) || !"github.com".equalsIgnoreCase(parsed.getHost())) throw new SecurityException("Недопустимый адрес release-asset");
+        if (!url.equals("https://github.com/gooog1111/OrcheRoute/releases/download/" + tag + "/" + asset.getString("name"))) throw new SecurityException("Недопустимый адрес release-asset");
         String digest = asset.optString("digest", "").toLowerCase(java.util.Locale.ROOT);
         if (!digest.startsWith("sha256:")) throw new SecurityException("GitHub release не содержит SHA-256 для APK");
         String sha = digest.substring("sha256:".length());
@@ -180,7 +147,7 @@ final class AppUpdater {
         long size = asset.getLong("size");
         if (size <= 0 || size > MAX_APK_BYTES) throw new SecurityException("Некорректный размер обновления");
         synchronized (this) {
-			latestVersion = release.getString("tag_name"); latestVersionCode = versionCode; channel = beta ? "beta" : "stable";
+			latestVersion = tag; latestVersionCode = versionCode;
             downloadURL = url; expectedSHA256 = sha; total = size; current = 0;
             if (versionCode > currentVersionCode) set("available", "Доступна версия " + latestVersion, "", false, 0, size);
             else set("current", "Установлена актуальная версия", "", false, 0, size);
@@ -218,6 +185,8 @@ final class AppUpdater {
         PackageInfo archive = manager.getPackageArchiveInfo(apk.getAbsolutePath(), signingFlags());
         PackageInfo installed = manager.getPackageInfo(activity.getPackageName(), signingFlags());
         if (archive == null || !activity.getPackageName().equals(archive.packageName)) throw new SecurityException("APK принадлежит другому приложению");
+        if (!("v" + archive.versionName).equals(latestVersion) || PackageInfoCompat.getLongVersionCode(archive) != latestVersionCode)
+            throw new SecurityException("Версия APK не совпадает с манифестом");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             if (archive.signingInfo == null || installed.signingInfo == null ||
                     !sameSignatures(archive.signingInfo.getApkContentsSigners(), installed.signingInfo.getApkContentsSigners()))

@@ -125,6 +125,8 @@ func (runtime *Runtime) dispatch(ctx context.Context, method string, parsed *url
 			return runtime.getComponents(ctx)
 		case "/v1/app-update":
 			return runtime.getAppUpdate()
+		case "/v1/call-server/telemost":
+			return 200, runtime.getTelemost()
 		case "/v1/call-server":
 			if runtime.CallServer == nil {
 				return 503, map[string]any{"error": "call_server_unavailable", "message": runtime.callServerError}
@@ -133,7 +135,7 @@ func (runtime *Runtime) dispatch(ctx context.Context, method string, parsed *url
 			if runtime.CallTransport != nil {
 				status = runtime.CallTransport.Status()
 			}
-			return 200, map[string]any{"config": runtime.CallServer.PublicConfig(), "status": status, "capabilities": map[string]any{"transport": "freeturn-vless-trojan-hysteria2", "profile": "orcheroute-subscription-v2", "backend": "freeturn+embedded-xray+isolated-mihomo", "beta": true}}
+			return 200, map[string]any{"config": runtime.CallServer.PublicConfig(), "status": status, "telemost": runtime.getTelemost(), "capabilities": map[string]any{"transport": "freeturn-vless-trojan-hysteria2", "profile": "orcheroute-subscription-v2", "backend": "freeturn+embedded-xray+isolated-mihomo", "beta": true}}
 		}
 	}
 	if method == http.MethodPost {
@@ -252,9 +254,9 @@ func (runtime *Runtime) dispatch(ctx context.Context, method string, parsed *url
 		case path == "/v1/components/update":
 			return runtime.componentUpdate(body)
 		case path == "/v1/app-update/check":
-			return runtime.startAppUpdate("check", body)
+			return runtime.startAppUpdate("check")
 		case path == "/v1/app-update/install":
-			return runtime.startAppUpdate("install", body)
+			return runtime.startAppUpdate("install")
 		case path == "/v1/whitelist/transition":
 			payload, err := json.Marshal(body)
 			if err != nil {
@@ -316,14 +318,14 @@ func (runtime *Runtime) dispatch(ctx context.Context, method string, parsed *url
 	}
 	if method == http.MethodPut {
 		switch path {
+		case "/v1/call-server/telemost":
+			return runtime.saveTelemost(body)
 		case "/v1/components/settings":
 			return runtime.saveComponentSettings(body)
 		case "/v1/subscriptions/default-emergency":
 			return runtime.saveDefaultEmergency(ctx, body)
 		case "/v1/qualification/policy":
 			return runtime.saveQualification(body)
-		case "/v1/app-update/channel":
-			return runtime.saveAppUpdateChannel(body)
 		case "/v1/subscription-hwid":
 			return runtime.saveHWIDSettings(body)
 		case "/v1/routes":

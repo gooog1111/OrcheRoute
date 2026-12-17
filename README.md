@@ -6,8 +6,8 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 ## Скачать
 
-- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Android-0.8.12-code98-arm64.apk)
-- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Linux-Server-0.8.12-amd64.deb)
+- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Android-0.8.13-code99-arm64.apk)
+- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Linux-Server-0.8.13-amd64.deb)
 - [Все выпуски](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -23,7 +23,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 Для FreeTURN используется приглашение VK WorkSpace с гостевым доступом. Если появится проверка WorkSpace, подтвердите её. Окно можно перемещать за заголовок.
 
-В разделе «Обновления» можно проверить и установить новую версию. Флажок «Бета-версии» выбирает тестовый канал; для стабильных обновлений выключите его.
+В разделе «Обновления» можно проверить и установить новую версию. Кнопка «Назад» закрывает открытое окно или возвращает из настроек на главную.
 
 Разрешите уведомления и фоновую работу приложения. Экспорт подписок доступен в настройках.
 
@@ -40,7 +40,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 Обязательные пакеты: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptables`, `curl`, `tar`, `gzip`, `dpkg`, `apt` и одна служба времени: `systemd-timesyncd`, `chrony`, `ntpsec` или `ntp`. APT устанавливает зависимости вместе с DEB.
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.12-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.13-amd64.deb
 ```
 
 Откройте `http://127.0.0.1:19110/` на сервере либо `http://АДРЕС_СЕРВЕРА:19110/` с другого устройства. Данные первого входа выводятся установщиком и сохраняются в `/etc/orcheroute/initial-credentials`. Для внешнего доступа настройте HTTPS в разделе «Доступ».
@@ -82,9 +82,11 @@ systemctl status orcheroute-go --no-pager
 
 ### Собственный VPN-сервер
 
-Раздел «VPN-сервер» позволяет выдавать персональные подписки с FreeTURN, VLESS Reality, Trojan TLS и Hysteria2. Для подписки можно задать срок действия, лимит трафика и доступ к локальной сети сервера: наследовать общую настройку, разрешить или запретить отдельно.
+Раздел «VPN-сервер» позволяет выдавать персональные подписки с FreeTURN, Яндекс Телемостом, VLESS Reality, Trojan TLS и Hysteria2. Для подписки можно задать срок действия, лимит трафика и доступ к локальной сети сервера: наследовать общую настройку, разрешить или запретить отдельно.
 
 Для FreeTURN сохраните ссылку VK WorkSpace с гостевым доступом. Если раньше использовалась ссылка VK Звонков, замените её на ссылку WorkSpace и обновите существующие подписки на клиентах — повторно создавать их не нужно.
+
+Для Телемоста откройте «Настройки → VPN-сервер → Яндекс Телемост», сохраните ссылку на встречу с гостевым доступом и дождитесь статуса «В звонке». Затем обновите подписку на Android и выберите сервер «Телемост». Пока канал включён, сервер остаётся в звонке даже без подключённых клиентов. Через Телемост передаётся TCP; отдельный входящий порт на роутере не нужен.
 
 Стандартные порты: FreeTURN UDP `4443`, VLESS TCP `24443`, Trojan TCP `24444`, Hysteria2 UDP `24445`. Откройте используемые порты в своём firewall. Публичный адрес может быть IP или доменным именем; адрес HTTPS-подписки задаётся отдельно. Стандартный SNI — `m.vk.ru`.
 
@@ -117,6 +119,7 @@ sudo apt purge orcheroute   # удалить настройки, состоян�
 
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — сетевое ядро, протоколы, DNS и маршрутизация.
 - [samosvalishe/free-turn-proxy](https://github.com/samosvalishe/free-turn-proxy) — транспорт FreeTURN.
+- [olcRTC / Ghostlane](https://github.com/ghostlane-project/olcrtc) — транспорт Телемоста.
 - [Au1rxx/free-vpn-subscriptions](https://github.com/Au1rxx/free-vpn-subscriptions) — [встроенная подписка](https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt).
 
 Встроенную подписку можно включить или отключить в настройках подписок.

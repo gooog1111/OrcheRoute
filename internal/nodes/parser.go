@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gooog1111/orcheroute/components/telemostbridge/wire"
 	callprofile "github.com/gooog1111/orcheroute/internal/calltransport/profile"
 )
 
@@ -89,6 +90,11 @@ func ParseLink(link, source string, index int) (map[string]any, error) {
 	case "wireguard", "wg", "amneziawg", "awg":
 		return parseWireGuard(link, source, index)
 	case "orcheroute":
+		if strings.HasPrefix(strings.ToLower(link), wire.Prefix) {
+			// The generic node path cannot start a Telemost transport. Do not
+			// publish a dead node or send its private profile to Mihomo.
+			return nil, fmt.Errorf("telemost_transport_unavailable")
+		}
 		return parseFreeTURN(link, source, index)
 	default:
 		return nil, fmt.Errorf("unsupported protocol")

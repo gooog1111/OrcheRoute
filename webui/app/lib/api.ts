@@ -301,8 +301,16 @@ export type CallServerConfig = {
 
 export type CallServerState = {
 	config: CallServerConfig;
+	telemost?: TelemostStatus;
 	status: { active: boolean; listen_address?: string; backend_address?: string; clients: number; started_at?: number; last_error?: string };
 	capabilities: { transport: string; profile: string; backend: string; beta: boolean };
+};
+
+export type TelemostStatus = {
+	enabled: boolean;
+	room_configured: boolean;
+	joined: boolean;
+	error?: string;
 };
 
 export type CallServerAutoConfigResult = {
@@ -373,7 +381,6 @@ type AndroidRuntimeBridge = {
   appUpdateStatus?: () => string;
   checkAppUpdate?: () => boolean;
   installAppUpdate?: () => boolean;
-	setAppUpdateBetaEnabled?: (enabled: boolean) => boolean;
 };
 
 export type AndroidAppUpdateStatus = {
@@ -387,11 +394,8 @@ export type AndroidAppUpdateStatus = {
   total?: number;
   error?: string;
   active: boolean;
-	current_prerelease?: boolean;
-	beta_enabled: boolean;
 	supported?: boolean;
 	update_available?: boolean;
-	channel?: "stable" | "beta";
 };
 
 function androidBridge() {
@@ -460,11 +464,6 @@ export function checkAndroidAppUpdate() {
 export function installAndroidAppUpdate() {
   const bridge = androidBridge();
   return typeof bridge?.installAppUpdate === "function" && bridge.installAppUpdate();
-}
-
-export function setAndroidAppUpdateBetaEnabled(enabled: boolean) {
-	const bridge = androidBridge();
-	return typeof bridge?.setAppUpdateBetaEnabled === "function" && bridge.setAppUpdateBetaEnabled(enabled);
 }
 
 export function getServerAppUpdateStatus() { return request<AndroidAppUpdateStatus>("/v1/app-update"); }
@@ -569,6 +568,9 @@ export const actions = {
 	saveCallServer(config: Omit<CallServerConfig, "clients" | "invitation_configured" | "invitation_count" | "legacy_invitation"> & { invitation_url?: string; invitation_urls?: string[] }) {
 		return request<{ saved: boolean; config: CallServerConfig }>("/v1/call-server", { method: "PUT", body: JSON.stringify(config) });
 	},
+	saveTelemost(enabled: boolean, room?: string) {
+		return request<TelemostStatus>("/v1/call-server/telemost", { method: "PUT", body: JSON.stringify({ enabled, room }) });
+	},
 	setCallServerEnabled(enabled: boolean) {
 		return request<{ status: CallServerState["status"] }>(`/v1/call-server/${enabled ? "apply" : "disable"}`, { method: "POST", body: "{}" });
 	},
@@ -635,9 +637,8 @@ export const actions = {
   updateComponents(component: "check" | "geo" | "core" | "all") {
     return request<{ accepted: boolean }>("/v1/components/update", { method: "POST", body: JSON.stringify({ component }) });
   },
-  checkAppUpdate(beta_enabled: boolean) { return request<{accepted:boolean}>("/v1/app-update/check", {method:"POST", body:JSON.stringify({beta_enabled})}); },
-  installAppUpdate(beta_enabled: boolean) { return request<{accepted:boolean}>("/v1/app-update/install", {method:"POST", body:JSON.stringify({beta_enabled})}); },
-  setAppUpdateChannel(beta_enabled: boolean) { return request<AndroidAppUpdateStatus>("/v1/app-update/channel", {method:"PUT", body:JSON.stringify({beta_enabled})}); },
+  checkAppUpdate() { return request<{accepted:boolean}>("/v1/app-update/check", {method:"POST", body:"{}"}); },
+  installAppUpdate() { return request<{accepted:boolean}>("/v1/app-update/install", {method:"POST", body:"{}"}); },
   updateComponentSettings(payload: { geo_auto_update: boolean; geo_interval_hours: number; geo_source: string; geoip_url?: string; geosite_url?: string }) {
     return request<{ updated: boolean }>("/v1/components/settings", {
       method: "PUT",

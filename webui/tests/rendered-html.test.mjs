@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("exports the OrcheRoute dashboard", async () => {
   const html = await readFile(new URL("../out/index.html", import.meta.url), "utf8");
-  assert.match(html, /<html lang="ru" data-release-channel="(?:stable|beta)" data-theme="matrix">/i);
+  assert.match(html, /<html lang="ru" data-theme="matrix">/i);
   assert.match(html, /<title>OrcheRoute<\/title>/i);
   assert.match(html, /orcheroute\.ui\.theme/i);
   assert.doesNotMatch(html, />\s*WebUI\s*</i);
@@ -183,54 +183,37 @@ test("android settings expose a signed GitHub release updater without transport 
   assert.match(updater, /Сертификат подписи APK не совпадает/);
 });
 
-test("android updater selects a persistent prerelease channel with a stable-to-beta warning", async () => {
+test("android updater ignores the old beta preference and accepts stable releases only", async () => {
   const settings = await readFile(new URL("../app/ui/SettingsModal.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const updater = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/AppUpdater.java", import.meta.url), "utf8");
   const activity = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MainActivity.java", import.meta.url), "utf8");
-  assert.doesNotMatch(settings, /Обновиться до Beta/);
-  assert.match(settings, /<strong>Beta-версии<\/strong>/);
-  assert.match(settings, /toggle-row app-update-channel/);
-  assert.match(css, /\.app-update-channel > input[^}]*accent-color: var\(--accent\)/);
-  assert.match(css, /\.app-update-channel > span[^}]*display: grid[^}]*gap: 3px/);
-  assert.match(settings, /appUpdate\?\.current_prerelease/);
-  assert.match(settings, /Это тестовая сборка с непроверенными изменениями VPN-автоматики/);
-  assert.match(settings, /Понимаю риск, включить Beta/);
-	assert.match(settings, /actions\.setAppUpdateChannel\(enabled\)/);
-	assert.match(settings, /setBetaChannel\(true\)/);
-	assert.match(updater, /releases\/download\/android-beta\/android-update\.json/);
-	assert.match(updater, /Канал manifest не совпадает/);
-  assert.match(updater, /preferences\.getBoolean\(BETA_ENABLED, currentVersion\.contains\("-"\)\)/);
-  assert.match(updater, /loadManifest\(beta\)/);
-  assert.doesNotMatch(activity, /installBetaAppUpdate/);
-  assert.match(activity, /setAppUpdateBetaEnabled/);
+  assert.doesNotMatch(settings, /Beta-версии|setBetaChannel|app-update-channel/);
+  assert.doesNotMatch(activity, /setAppUpdateBetaEnabled/);
+  assert.doesNotMatch(updater, /android-beta|BETA_MANIFEST_URL/);
+  assert.ok(updater.includes("remove(BETA_ENABLED).apply()"));
+  assert.ok(updater.includes("readJSON(STABLE_MANIFEST_URL)"));
+  assert.ok(updater.includes('manifest.optBoolean("prerelease", false)'));
 });
 
-test("android checks its selected update channel on launch and prompts on the dashboard", async () => {
+test("android checks stable updates on launch and prompts on the dashboard", async () => {
   const dashboard = await readFile(new URL("../app/ui/Dashboard.tsx", import.meta.url), "utf8");
   const updater = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/AppUpdater.java", import.meta.url), "utf8");
-  assert.match(updater, /channel = betaEnabled \? "beta" : "stable";[\s\S]*check\(\);/);
+  assert.ok(updater.includes("remove(BETA_ENABLED).apply();"));
+  assert.match(updater, /check\(\);/);
   assert.match(dashboard, /getAndroidAppUpdateStatus/);
   assert.match(dashboard, /latest_version_code/);
   assert.match(dashboard, /Доступно обновление OrcheRoute/);
   assert.match(dashboard, /Скачать и установить/);
-  assert.match(dashboard, /Это тестовая версия/);
+  assert.doesNotMatch(dashboard, /Это тестовая версия/);
   assert.match(dashboard, /Позже/);
 });
 
-test("all platforms derive prerelease colors from the shared release module", async () => {
+test("stable release does not override the chosen theme", async () => {
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const rain = await readFile(new URL("../app/ui/MatrixRain.tsx", import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
-  const releaseModule = await readFile(new URL("../app/platform/release.ts", import.meta.url), "utf8");
-  const activity = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MainActivity.java", import.meta.url), "utf8");
-  assert.match(css, /html\[data-release-channel="beta"\][\s\S]*--accent: #ff5b61/);
   assert.match(css, /:root[\s\S]*--accent: #45f3c2/);
-  assert.match(rain, /releaseBranding\.prerelease/);
-  assert.match(layout, /data-release-channel=\{releaseBranding\.channel\}/);
-  assert.match(releaseModule, /NEXT_PUBLIC_ORCHEROUTE_RELEASE_CHANNEL/);
-  assert.doesNotMatch(activity, /prerelease-theme/);
-  assert.doesNotMatch(activity, /replaceFirst\("<html"/);
+  assert.doesNotMatch(css + rain + layout, /data-release-channel|releaseBranding|favicon-beta/);
 });
 
 test("android delegates network and DNS validation to the shared Go validator", async () => {
@@ -252,7 +235,7 @@ test("android and linux use the shared failover controller", async () => {
   assert.doesNotMatch(repository, /preferPrimaryIfAvailable/);
 });
 
-test("shared prerelease branding labels every UI and feeds the Android native shell", async () => {
+test("shared stable version feeds the WebUI and Android native shell", async () => {
   const dashboard = await readFile(new URL("../app/ui/Dashboard.tsx", import.meta.url), "utf8");
   const nextConfig = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
   const gradle = await readFile(new URL("../../android/app/build.gradle", import.meta.url), "utf8");
@@ -261,16 +244,17 @@ test("shared prerelease branding labels every UI and feeds the Android native sh
   const release = JSON.parse(await readFile(new URL("../../release.json", import.meta.url), "utf8"));
   const debianControl = await readFile(new URL("../../packaging/debian/control", import.meta.url), "utf8");
   const builder = await readFile(new URL("../../cmd/orcheroute-build/main.go", import.meta.url), "utf8");
-  assert.match(dashboard, /releaseBranding\.badge/);
+  assert.doesNotMatch(dashboard, /releaseBranding|BETA-КАНАЛ/);
   assert.match(nextConfig, /\.\.\/release\.json/);
-  assert.match(nextConfig, /NEXT_PUBLIC_ORCHEROUTE_RELEASE_CHANNEL/);
+  assert.ok(nextConfig.includes('release.channel !== "stable"'));
+  assert.equal(release.channel, "stable");
   assert.match(gradle, /rootProject\.file\("\.\.\/release\.json"\)/);
   assert.match(gradle, /canonicalWebAssets[\s\S]*\.\.\/webui\/out/);
   assert.doesNotMatch(gradle, /generatedWebAssets\.isPresent/);
   assert.match(gradle, /\.\.\/dist\/verify\/android[\s\S]*mobilecore\.aar/);
   assert.doesNotMatch(gradle, /libs\/mobilecore\.aar/);
-  assert.match(gradle, /orcheRoutePrerelease \? "#FF5B61" : "#45F3C2"/);
-  assert.match(gradle, /orcheRoutePrerelease \? "OrcheRoute BETA" : "OrcheRoute"/);
+  assert.ok(gradle.includes('orcheRouteRelease.channel != "stable"'));
+  assert.ok(gradle.includes('resValue "string", "app_name", "OrcheRoute"'));
   assert.match(manifest, /android:label="@string\/app_name"/);
   assert.match(icon, /@color\/launcher_accent/);
   assert.equal(debianControl.match(/^Version:\s*(.+)$/m)?.[1], release.version);
@@ -382,7 +366,7 @@ test("qualification UI exposes connectivity anchors and emergency per-source top
   assert.match(styles, /grid-template-columns: 30px minmax\(0, 1fr\) 30px/);
   assert.match(styles, /\.settings-nav-edge:disabled/);
   assert.match(settings, /const baseOperation: OperationView \| null/);
-  assert.match(settings, /: null;\s*const displayedOperation/);
+  assert.match(settings, /const displayedOperation = android[\s\S]*: operationView \?\? baseOperation/);
   assert.match(styles, /overflow-x: auto/);
 });
 
@@ -617,12 +601,14 @@ test("FreeTURN profiles join normal and restricted server lists and are qualifie
   const activity = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MainActivity.java", import.meta.url), "utf8");
   const runtime = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MobileRuntime.java", import.meta.url), "utf8");
   const repository = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MobileRepository.java", import.meta.url), "utf8");
+  const activation = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/TelemostClient.java", import.meta.url), "utf8");
   assert.doesNotMatch(api, /beginVkCallProfile|testCallServer/);
-  assert.match(settings, /\^orcheroute:\\\/\\\/call\\\//);
+  assert.ok(settings.includes("^orcheroute:\\/\\/(?:call|telemost)\\/"));
   assert.match(settings, /proxyLinkPattern\.test\(value\) \|\| callProfilePattern\.test\(value\)/);
   assert.doesNotMatch(settings, /Подключить профиль/);
   assert.doesNotMatch(settings, /if \(callProfile\) \{\s*setScanError/);
-  assert.match(runtime, /"freeturn"\.equals\(proxy\.optString\("type"\)\)/);
+  assert.match(runtime, /TelemostClient\.requiresActivation\(proxy\)/);
+  assert.match(activation, /"freeturn"\.equals\(type\) \|\| "telemost"\.equals\(type\)/);
   assert.match(runtime, /restrictedScan\) repository\.replaceWhitelistSource\(id, new JSONArray\(\), new JSONArray\(\), freeturn\)/);
   assert.match(runtime, /replaceWhitelistSource\(id, qualified, finalTests, freeturn\)/);
   assert.match(runtime, /if \(isFreeTURNNode\(node\)\)/);
@@ -708,6 +694,7 @@ test("call server accepts additional WorkSpace links and marks legacy profiles f
 import "./mobile-connection.test.mjs";
 import "./captcha-click.test.mjs";
 import "./android-memory.test.mjs";
+import "./android-back.test.mjs";
 test("reduced motion stops animations instead of accelerating infinite loops", async () => {
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /prefers-reduced-motion: reduce\)[^}]*animation: none !important/);

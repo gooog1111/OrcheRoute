@@ -6,8 +6,8 @@ An Android VPN client and Linux Server VPN controller built on [Mihomo](https://
 
 ## Downloads
 
-- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Android-0.8.12-code98-arm64.apk)
-- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.12/OrcheRoute-Linux-Server-0.8.12-amd64.deb)
+- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Android-0.8.13-code99-arm64.apk)
+- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Linux-Server-0.8.13-amd64.deb)
 - [All releases](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -23,7 +23,7 @@ The server list is grouped by subscription. Your manually selected server stays 
 
 FreeTURN uses a VK WorkSpace invitation with guest access. Complete the WorkSpace verification if prompted. Drag the window by its header to move it.
 
-Use Updates to install new versions. Enable Beta versions for the test channel, or disable it for stable updates.
+Use Updates to check for and install new versions. The Back button dismisses the active dialog or returns from Settings to the home screen.
 
 Allow notifications and background operation. Subscription export is available in Settings.
 
@@ -40,7 +40,7 @@ Required packages: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptabl
 Install on Debian/Ubuntu:
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.12-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.13-amd64.deb
 ```
 
 Open `http://127.0.0.1:19110/` on the server, or `http://SERVER_ADDRESS:19110/` from another device. The installer prints initial credentials and saves them to `/etc/orcheroute/initial-credentials`. Configure HTTPS in Access settings for external access.
@@ -80,7 +80,11 @@ The target, such as `youtube.com`, is requested through each candidate VPN after
 
 ### VPN server
 
-Create personal subscriptions containing FreeTURN, VLESS Reality, Trojan TLS, and Hysteria2. Each subscription can have an expiry, traffic limit, and LAN permission: inherit the global setting, allow, or deny.
+Create personal subscriptions containing FreeTURN, Yandex Telemost, VLESS Reality, Trojan TLS, and Hysteria2. Each subscription can have an expiry, traffic limit, and LAN permission: inherit the global setting, allow, or deny.
+
+For FreeTURN, save a VK WorkSpace invitation with guest access. If you previously used a VK Calls link, replace it with a WorkSpace link and refresh existing subscriptions on clients.
+
+For Telemost, open Settings → VPN server → Yandex Telemost, save a meeting link that allows guests, and wait for the server to join. Refresh the subscription on Android and choose the Telemost server. The server stays in the meeting even without connected clients while the channel is enabled. Telemost carries TCP traffic and needs no separate inbound port forwarding.
 
 Default ports: FreeTURN UDP `4443`, VLESS TCP `24443`, Trojan TCP `24444`, Hysteria2 UDP `24445`. Open the required ports in your firewall. The public endpoint accepts an IP address or hostname; configure the HTTPS subscription address separately. Default SNI: `m.vk.ru`.
 
@@ -113,6 +117,7 @@ Choose a theme in Appearance settings. Display preferences are saved on the devi
 
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — networking core, protocols, DNS, and routing.
 - [samosvalishe/free-turn-proxy](https://github.com/samosvalishe/free-turn-proxy) — FreeTURN transport.
+- [olcRTC / Ghostlane](https://github.com/ghostlane-project/olcrtc) — Telemost transport.
 - [Au1rxx/free-vpn-subscriptions](https://github.com/Au1rxx/free-vpn-subscriptions) — [built-in subscription](https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt).
 
 Enable or disable the built-in subscription in subscription settings.

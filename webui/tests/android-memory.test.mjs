@@ -13,7 +13,8 @@ test("Activity destruction detaches and destroys main WebView and shuts down upd
 test("destroyed updater rejects tasks and cannot launch an installer", async () => {
   const updater = await source("AppUpdater");
   assert.match(updater, /synchronized void close\(\)[\s\S]*closed = true;[\s\S]*worker.shutdownNow\(\)/);
-  assert.equal((updater.match(/if \(closed \|\| active\) return false/g) ?? []).length, 3);
+  assert.match(updater, /synchronized boolean check\(\) \{\s*if \(closed \|\| active\) return false/);
+  assert.match(updater, /synchronized boolean downloadAndInstall\(\) \{\s*if \(closed \|\| active\) return false/);
   assert.match(updater, /if \(closed \|\| activity.isFinishing\(\) \|\| activity.isDestroyed\(\)\) return/);
   assert.match(updater, /closed \|\| Thread.currentThread\(\).isInterrupted\(\)/);
 });
