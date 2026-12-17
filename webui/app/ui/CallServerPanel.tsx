@@ -71,22 +71,32 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 		}
 	};
 	const ready = Boolean(config.public_endpoint && config.invitation_configured && config.clients.some(client => client.available));
+	const workSpaceStatus = state.status.active ? "Готов к подключениям"
+		: state.status.last_error ? "Не запущен"
+			: !state.config.invitation_configured ? "Не настроен"
+				: state.config.enabled ? "Не запущен" : "Выключен";
 
 	return <div className="settings-section call-server-settings">
-		<div className="section-heading with-action"><div><span>Входящий VPN · beta</span><h3>OrcheRoute VPN Server</h3><p>Основной тракт: FreeTURN UDP → встроенный AWG. Дополнительно подписка может содержать VLESS, Trojan и Hysteria2. Fake SNI: {config.fake_sni}.</p></div><span className={`call-server-state ${state.status.active ? "active" : ""}`}>{state.status.active ? "Работает" : config.enabled ? "Не запущен" : "Выключен"}</span></div>
-		{state.status.last_error && <p className="inline-feedback error">{callServerError(state.status.last_error)}</p>}
+		<div className="section-heading"><span>Входящий VPN</span><h3>OrcheRoute VPN Server</h3><p>Каналы подключения и персональные VPN-подписки.</p></div>
+		<div className="call-transport-grid">
+			<section className="access-panel call-transport-card" aria-label="VK WorkSpace">
+				<div className="access-panel-heading"><div><strong>VK WorkSpace</strong><small>FreeTURN UDP → встроенный AWG.</small></div>
+					<TransportStatus active={state.status.active} label={workSpaceStatus} /></div>
+				{state.status.last_error && <p className="inline-feedback error">{callServerError(state.status.last_error)}</p>}
+				{config.legacy_invitation && <p className="inline-feedback error">Замените старую ссылку VK на ссылку WorkSpace. Клиенты, ключи и адреса подписок сохранятся.</p>}
+				<label className="form-field"><span>Ссылка VK WorkSpace</span><input type="url" value={invitation} onChange={event => setInvitation(event.target.value)} placeholder={config.invitation_configured ? "Ссылка уже сохранена; оставьте пустым, чтобы не менять" : "https://call.myteam.mail.ru/..."} disabled={busy}/><small>{config.invitation_configured ? `Сохранено ссылок: ${config.invitation_count || 1}. Основная ссылка скрыта.` : "Укажите приглашение с гостевым доступом."}</small></label>
+				<label className="form-field"><span>Дополнительные ссылки WorkSpace</span><textarea value={additionalInvitations} onChange={event => setAdditionalInvitations(event.target.value)} placeholder="По одной независимой ссылке на строку" rows={3} disabled={busy}/><small>Оставьте пустым, чтобы сохранить действующие ссылки WorkSpace.</small></label>
+				<label className="check-card"><input type="checkbox" checked={clearAdditionalInvitations} onChange={event => setClearAdditionalInvitations(event.target.checked)} disabled={busy}/><span>Заменить сохранённые дополнительные ссылки</span></label>
+				<div className="action-bar"><button className="secondary-button" type="button" disabled={busy || !changed} onClick={() => void save()}>Сохранить настройки</button><button className="secondary-button" type="button" disabled={busy} onClick={() => void onReload()}>Обновить состояние</button></div>
+			</section>
+			{state.telemost && <TelemostPanel state={state.telemost} busy={busy} run={run} onReload={onReload}/>}
+		</div>
 		<div className="access-panel call-auto-setup">
 			<div className="access-panel-heading"><div><strong>Автоматическая настройка</strong><small>OrcheRoute определит внешний Direct IP и настроит FreeTURN UDP со встроенным AWG. Дополнительные VLESS, Trojan и Hysteria2 настраиваются отдельно. IP позже можно заменить доменным именем.</small></div></div>
 			<div className="action-bar"><button className="primary-button" type="button" disabled={busy || config.enabled} onClick={() => void autoConfigure()}>{config.public_endpoint ? "Перестроить тракт" : "Построить тракт"}</button></div>
 			{config.public_endpoint && <div className="pool-audit"><div><span>Публичный FreeTURN UDP <strong>{config.public_endpoint}</strong></span><span>Локальный AWG UDP <strong>{config.backend_address}</strong></span><span>Передача профиля <strong>{config.subscription_base_url ? "HTTPS-ссылка" : "Файл или QR"}</strong></span></div><small>После запуска публичный UDP-порт должен быть разрешён в firewall или проброшен на роутере. Локальный AWG-порт наружу открывать не нужно.</small></div>}
 		</div>
 		<div className="access-panel">
-			{config.legacy_invitation && <p className="inline-feedback error">Замените старую ссылку VK на ссылку WorkSpace. Клиенты, ключи и адреса подписок сохранятся.</p>}
-			<div className="form-grid two">
-				<label className="form-field form-field-wide"><span>Ссылка VK WorkSpace</span><input type="url" value={invitation} onChange={event => setInvitation(event.target.value)} placeholder={config.invitation_configured ? "Ссылка уже сохранена; оставьте пустым, чтобы не менять" : "https://call.myteam.mail.ru/..."} disabled={busy}/><small>{config.invitation_configured ? `Сохранено ссылок: ${config.invitation_count || 1}. Основная ссылка скрыта.` : "Укажите приглашение с гостевым доступом."}</small></label>
-				<label className="form-field form-field-wide"><span>Дополнительные ссылки WorkSpace</span><textarea value={additionalInvitations} onChange={event => setAdditionalInvitations(event.target.value)} placeholder="По одной независимой ссылке на строку" rows={3} disabled={busy}/><small>Оставьте пустым, чтобы сохранить действующие ссылки WorkSpace.</small></label>
-				<label className="check-card"><input type="checkbox" checked={clearAdditionalInvitations} onChange={event => setClearAdditionalInvitations(event.target.checked)} disabled={busy}/><span>Заменить сохранённые дополнительные ссылки</span></label>
-			</div>
 			<details className="advanced-settings"><summary>Ручная настройка сети</summary><div className="form-grid two">
 				<label className="checkbox-card form-field-wide"><input type="checkbox" checked={config.ordinary_enabled} onChange={event => update("ordinary_enabled", event.target.checked)} disabled={busy}/><span><strong>VLESS, Trojan и Hysteria2</strong><small>Добавлять эти серверы в персональную подписку.</small></span></label>
 				<label className="checkbox-card form-field-wide"><input type="checkbox" checked={config.allow_lan} onChange={event => update("allow_lan", event.target.checked)} disabled={busy}/><span><strong>Доступ клиентов к локальной сети сервера</strong><small>Общая настройка. Для каждой подписки ниже можно отдельно разрешить или запретить LAN; без исключения действует эта настройка.</small></span></label>
@@ -101,7 +111,6 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 			</div></details>
 			<div className="action-bar"><button className="secondary-button" type="button" disabled={busy || !changed} onClick={() => void save()}>Сохранить настройки</button><button className={config.enabled ? "danger-button" : "primary-button"} type="button" disabled={busy || changed || (!config.enabled && !ready)} onClick={() => void toggle()}>{config.enabled ? "Остановить сервер" : "Запустить сервер"}</button></div>
 		</div>
-		{state.telemost && <TelemostPanel state={state.telemost} busy={busy} run={run} onReload={onReload}/>}
 		<div className="access-panel">
 			<div className="access-panel-heading"><div><strong>Новый клиент</strong><small>Нулевой срок или лимит означает отсутствие ограничения.</small></div></div>
 			<div className="form-grid two">
@@ -117,6 +126,10 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 	</div>;
 }
 
+function TransportStatus({ active, label }: { active: boolean; label: string }) {
+	return <span className={`call-server-state ${active ? "active" : ""}`} role="status">{label}</span>;
+}
+
 function TelemostPanel({ state, busy, run, onReload }: { state: TelemostStatus; busy: boolean; run: Runner; onReload: () => Promise<void> }) {
 	const [room, setRoom] = useState("");
 	const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -128,13 +141,13 @@ function TelemostPanel({ state, busy, run, onReload }: { state: TelemostStatus; 
 			await onReload();
 		}
 	};
-	return <div className="access-panel">
+	return <section className="access-panel call-transport-card" aria-label="Яндекс Телемост">
 		<div className="access-panel-heading"><div><strong>Яндекс Телемост</strong><small>Добавляет отдельное подключение в подписку. Сервер остаётся в звонке без клиентов.</small></div>
-			<span className={`call-server-state ${state.joined ? "active" : ""}`}>{state.joined ? "В звонке" : state.enabled ? state.error ? "Не запущен" : "Подключается" : "Выключен"}</span></div>
-		<label className="checkbox-card"><input type="checkbox" checked={desired} onChange={event => setEnabled(event.target.checked)} disabled={busy}/><span><strong>Добавлять Телемост в подписки</strong><small>Включение не меняет настройки WorkSpace.</small></span></label>
+			<TransportStatus active={state.joined} label={state.joined ? "В звонке" : state.enabled ? state.error ? "Не запущен" : "Подключается" : "Выключен"} /></div>
+		<label className="checkbox-card"><input type="checkbox" checked={desired} onChange={event => setEnabled(event.target.checked)} disabled={busy}/><span><strong>Добавлять Телемост в подписки</strong></span></label>
 		<label className="form-field"><span>Ссылка на встречу</span><input type="url" value={room} onChange={event => setRoom(event.target.value)} placeholder="https://telemost.yandex.ru/j/…" disabled={busy}/><small>{state.room_configured ? "Сохранённая ссылка скрыта. Введите новую только для замены." : "Создайте встречу с гостевым доступом и вставьте ссылку."}</small></label>
 		<div className="action-bar"><button className="secondary-button" type="button" disabled={busy || (desired && !state.room_configured && !room.trim()) || (desired === state.enabled && !room.trim())} onClick={() => void save()}>Сохранить Телемост</button><button className="secondary-button" type="button" disabled={busy} onClick={() => void onReload()}>Обновить состояние</button></div>
-	</div>;
+	</section>;
 }
 
 function CallServerClientCard({ client, busy, run, onReload }: { client: CallServerClient; busy: boolean; run: Runner; onReload: () => Promise<void> }) {

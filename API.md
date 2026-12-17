@@ -566,7 +566,6 @@ TUN, правила и таблицы маршрутизации. API и WebUI �
 ```json
 {
   "enabled_ids": [
-    "ebrasha-public",
     "default-au1rxx"
   ]
 }

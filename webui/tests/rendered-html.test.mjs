@@ -18,6 +18,19 @@ test("dashboard server count belongs to the server list named below it", async (
   assert.match(dashboard, /: "Все списки серверов"/);
 });
 
+test("Android manual server switching reloads selection without opening a status dialog", async () => {
+  const settings = await readFile(new URL("../app/ui/SettingsModal.tsx", import.meta.url), "utf8");
+  const androidList = settings.slice(settings.indexOf("function AndroidServerList("), settings.indexOf("function PoolNodes("));
+  assert.match(androidList, /actions\.setManual\(node\.id\),[^\n]*\{ silentAndroidSelection: true \}/);
+  const branch = settings.match(/if \(android && options\.silentAndroidSelection\) \{([\s\S]*?)\n    \}/)?.[1];
+  assert.ok(branch, "the silent Android path must bypass the shared status dialog");
+  assert.match(branch, /await operation\(\);\s*await onReload\(\);/);
+  assert.match(branch, /setOperationView\(null\)/);
+  assert.doesNotMatch(branch, /setOperationView\(\s*\{/);
+  assert.match(branch, /setSelectionError\(errorText\(reason\)\)/);
+  assert.match(settings, /selectionError && <div className="settings-feedback error" role="alert">/);
+});
+
 test("android persists a successful node switch and displays its date and time", async () => {
   const dashboard = await readFile(new URL("../app/ui/Dashboard.tsx", import.meta.url), "utf8");
   const runtime = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MobileRuntime.java", import.meta.url), "utf8");
@@ -323,7 +336,8 @@ test("android uses OrcheRoute notification glyph and user-facing server-list ter
   assert.doesNotMatch(`${dashboard}\n${settings}\n${runtime}`, /пул/iu);
   assert.match(settings, /Встроенный аварийный список серверов/);
   assert.doesNotMatch(settings, /subscription\.description/);
-  assert.match(repository, /addDefault\("ebrasha-public", "EbraSha"/);
+  assert.doesNotMatch(repository, /addDefault\("ebrasha-public"/);
+  assert.match(repository, /if \(isRetiredDefault\(findSubscription\("ebrasha-public"\)\)\) delete\("ebrasha-public"\)/);
   assert.match(repository, /addDefault\("default-au1rxx", "Au1rxx"/);
   assert.match(repository, /existing\.put\("name", name\).*\.put\("description", description\)/s);
   assert.doesNotMatch(repository, /Обновляемый универсальный аварийный список/);
@@ -428,6 +442,14 @@ test("android dismisses the IME before opening compact dropdowns", async () => {
   assert.match(settings, /active\.blur\(\);[\s\S]*dismissAndroidKeyboard\(\)/);
   assert.doesNotMatch(settings, /autoFocus\s*\n\s*value=\{query\}/);
   assert.match(styles, /\.route-option-list \{ min-height: 0; max-height: none; grid-auto-rows: minmax\(37px, auto\); \}/);
+});
+
+test("Android subscription refresh saves all parsed nodes before any qualification", async () => {
+  const runtime = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MobileRuntime.java", import.meta.url), "utf8");
+  const repository = await readFile(new URL("../../android/app/src/main/java/online/gooog1111/orcheroute/MobileRepository.java", import.meta.url), "utf8");
+  assert.match(runtime, /if \(!checkOnly\) \{\s*ensureRefreshContinues\(allowlistScan\);\s*repository\.saveDownloadedSubscription\(id, proxies, links\);\s*success\+\+;\s*continue;\s*\}/);
+  assert.ok(runtime.indexOf("repository.saveDownloadedSubscription(id, proxies, links)") < runtime.indexOf("Mobilecore.qualifyNodes("));
+  assert.match(repository, /replaceDownloadedNodes\(root\.getJSONArray\("nodes"\), subscription, proxies\)/);
 });
 
 test("subscription parser is automatic and zero available nodes is a completed test", async () => {
@@ -679,6 +701,43 @@ test("call server labels the packet path as UDP and embedded AWG", async () => {
   assert.match(panel, /Локальный AWG UDP/);
   assert.doesNotMatch(panel, /Локальный VLESS/);
   assert.doesNotMatch(panel, /Слушать FreeTURN TCP/);
+});
+
+test("server settings render separate WorkSpace and Telemost tiles with their own live status", async () => {
+  const { createRequire } = await import("node:module");
+  const { runInNewContext } = await import("node:vm");
+  const { default: ts } = await import("typescript");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const panel = await readFile(new URL("../app/ui/CallServerPanel.tsx", import.meta.url), "utf8");
+  const result = ts.transpileModule(panel, {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+  });
+  const exported = {};
+  const require = createRequire(import.meta.url);
+  runInNewContext(result.outputText, {
+    exports: exported,
+    require: (path) => path.startsWith("../lib/") ? {} : require(path),
+  });
+  const render = (config, status, telemost) => renderToStaticMarkup(createElement(exported.CallServerPanel, {
+    state: { config: { clients: [], ...config }, status, telemost },
+    busy: false, onReload: async () => {}, run: async () => false,
+  }));
+  const statusOf = (html, name) => html.match(new RegExp(`<section[^>]*aria-label="${name}"[^>]*>[\\s\\S]*?role="status">([^<]+)</span>`))?.[1];
+  const active = render({ enabled: true, invitation_configured: true }, { active: true }, { joined: false, enabled: true });
+  assert.match(active, /class="call-transport-grid"/);
+  assert.equal(statusOf(active, "VK WorkSpace"), "Готов к подключениям");
+  assert.equal(statusOf(active, "Яндекс Телемост"), "Подключается");
+  const failed = render({ enabled: false, invitation_configured: true },
+    { active: false, last_error: "call_server_no_active_clients" }, { joined: true, enabled: true });
+  assert.equal(statusOf(failed, "VK WorkSpace"), "Не запущен");
+  assert.equal(statusOf(failed, "Яндекс Телемост"), "В звонке");
+  assert.match(failed, /Нет ни одного активного клиента\./);
+  const inactive = render({ enabled: false, invitation_configured: false }, { active: false }, { joined: false, enabled: false });
+  assert.equal(statusOf(inactive, "VK WorkSpace"), "Не настроен");
+  assert.equal(statusOf(inactive, "Яндекс Телемост"), "Выключен");
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.call-transport-grid\s*\{[^}]*repeat\(auto-fit,\s*minmax\(min\(100%, 300px\), 1fr\)\)/);
 });
 
 test("call server accepts additional WorkSpace links and marks legacy profiles for migration", async () => {

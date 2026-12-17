@@ -6,8 +6,8 @@ An Android VPN client and Linux Server VPN controller built on [Mihomo](https://
 
 ## Downloads
 
-- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Android-0.8.13-code99-arm64.apk)
-- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Linux-Server-0.8.13-amd64.deb)
+- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Android-0.8.14-code100-arm64.apk)
+- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Linux-Server-0.8.14-amd64.deb)
 - [All releases](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -16,7 +16,7 @@ Requires Android 8.0 or later, without root.
 
 1. Install the APK and grant permission to create a VPN connection.
 2. Add a subscription or import a file, link, or QR code. Enable built-in emergency sources if needed.
-3. Refresh and check an individual subscription or the full list.
+3. Refresh a subscription to download its server list. Run a check separately to test an individual subscription or the full list.
 4. Select a server manually and enable the VPN.
 
 The server list is grouped by subscription. Your manually selected server stays pinned. The notification provides Restart and Disable actions.
@@ -40,7 +40,7 @@ Required packages: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptabl
 Install on Debian/Ubuntu:
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.13-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.14-amd64.deb
 ```
 
 Open `http://127.0.0.1:19110/` on the server, or `http://SERVER_ADDRESS:19110/` from another device. The installer prints initial credentials and saves them to `/etc/orcheroute/initial-credentials`. Configure HTTPS in Access settings for external access.

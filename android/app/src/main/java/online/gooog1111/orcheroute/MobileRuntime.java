@@ -635,6 +635,12 @@ final class MobileRuntime {
                     if (!parsed.optBoolean("ok")) throw new IllegalStateException(coreError(parsed));
                     JSONArray proxies = parsed.getJSONObject("result").getJSONArray("proxies");
                     if (proxies.length() == 0) throw new IllegalStateException("Подписка не содержит поддерживаемых серверов");
+                    if (!checkOnly) {
+                        ensureRefreshContinues(allowlistScan);
+                        repository.saveDownloadedSubscription(id, proxies, links);
+                        success++;
+                        continue;
+                    }
 					JSONArray freeturn = new JSONArray(), testable = new JSONArray();
 					for (int index = 0; index < proxies.length(); index++) {
 						JSONObject proxy = proxies.getJSONObject(index);
@@ -644,7 +650,6 @@ final class MobileRuntime {
 					if (testable.length() == 0 && freeturn.length() > 0) {
 						if (restrictedScan) repository.replaceWhitelistSource(id, new JSONArray(), new JSONArray(), freeturn);
 						else repository.materializeFreeTURNNodes(id, freeturn, links);
-						if (!checkOnly) repository.cacheRefreshSucceeded(id, links);
 						repository.markFreeTURNProfilesChecked(id, freeturn.length());
 						updateRefresh("running", "activation", "Call ожидает проверки подключением · «" + item.optString("name") + "»",
 								freeturn.length(), freeturn.length(), "");
