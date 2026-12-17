@@ -16,6 +16,7 @@ License: GPL-3.0
 Files: opt/orcheroute/bin/orcheroute-server
 Copyright: 2026 Ivan Kiselev and OrcheRoute contributors
  XTLS Xray-core contributors
+ MetaCubeX contributors
 License: GPL-3.0 and MPL-2.0
  The OrcheRoute application is distributed under GPL-3.0. The statically linked
  Xray Core component remains available under MPL-2.0; its exact version,
@@ -27,7 +28,10 @@ License: HBL
  The complete Happy Bunny License notice is included in
  /usr/share/doc/orcheroute/THIRD_PARTY_NOTICES.md.
 
-Comment:
- vk-turn-proxy and olcRTC are credited as design references in
- /usr/share/doc/orcheroute/THIRD_PARTY_NOTICES.md. Their code is not included in
- the inbound VPN binary.
+Files: opt/orcheroute/bin/orcheroute-telemost
+Copyright: 2026 Ivan Kiselev and OrcheRoute contributors
+ olcRTC and Ghostlane contributors
+License: GPL-3.0 and Apache-2.0
+ The upstream olcRTC component uses Apache License 2.0, available on Debian
+ at /usr/share/common-licenses/Apache-2.0. The source revision is recorded in
+ /usr/share/doc/orcheroute/THIRD_PARTY_NOTICES.md.

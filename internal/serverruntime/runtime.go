@@ -42,6 +42,7 @@ type Config struct {
 	MihomoAPI           string
 	MihomoBinary        string
 	FreeTURNBinary      string
+	TelemostBinary      string
 	UpdateBinary        string
 	NetworkBinary       string
 	ComponentBinary     string
@@ -80,6 +81,11 @@ type Runtime struct {
 	timeState                  SystemTimeStatus
 	timeCommand                func(context.Context, ...string) ([]byte, error)
 	hwidMu                     sync.Mutex
+	telemostMu                 sync.Mutex
+	telemost                   *callserver.TelemostService
+	telemostApplied            string
+	telemostError              string
+	telemostGeoOnce            sync.Once
 }
 
 func New(config Config) (*Runtime, error) {
@@ -312,6 +318,7 @@ func bootstrapInterface(topology network.Topology) string {
 }
 
 func (runtime *Runtime) Close() error {
+	runtime.stopTelemost()
 	if runtime.CallTransport != nil {
 		_ = runtime.CallTransport.Close()
 	}

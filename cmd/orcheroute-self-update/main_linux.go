@@ -32,25 +32,23 @@ type status struct {
 	Active          bool   `json:"active"`
 	Error           string `json:"error,omitempty"`
 	UpdatedAt       int64  `json:"updated_at"`
-	Beta            bool   `json:"beta_enabled"`
 }
 
 func main() {
 	action := flag.String("action", "check", "")
 	state := flag.String("state-dir", "/var/lib/orcheroute", "")
-	beta := flag.Bool("beta", false, "")
 	flag.Parse()
 	if os.Geteuid() != 0 {
-		fatal(*state, "root_required", *beta)
+		fatal(*state, "root_required")
 	}
 	if shouldDetach(*action) {
 		if err := detachIntoSystemd(); err != nil {
-			fatal(*state, "detach_failed:"+err.Error(), *beta)
+			fatal(*state, "detach_failed:"+err.Error())
 		}
 		return
 	}
-	if err := run(*action, *state, *beta); err != nil {
-		fatal(*state, err.Error(), *beta)
+	if err := run(*action, *state); err != nil {
+		fatal(*state, err.Error())
 	}
 }
 
@@ -80,22 +78,22 @@ func detachIntoSystemd() error {
 	}
 	return nil
 }
-func run(action, dir string, beta bool) error {
+func run(action, dir string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
 	current := installed()
 	if action == "backup" {
-		write(dir, status{State: "backup", Message: "Создаём резервную копию", CurrentVersion: current, Active: true, UpdatedAt: time.Now().Unix(), Beta: beta})
+		write(dir, status{State: "backup", Message: "Создаём резервную копию", CurrentVersion: current, Active: true, UpdatedAt: time.Now().Unix()})
 		path, err := createBackup(ctx, dir)
 		if err != nil {
 			return err
 		}
 		fmt.Println(path)
-		write(dir, status{State: "current", Message: "Резервная копия создана", CurrentVersion: current, UpdatedAt: time.Now().Unix(), Beta: beta})
+		write(dir, status{State: "current", Message: "Резервная копия создана", CurrentVersion: current, UpdatedAt: time.Now().Unix()})
 		return nil
 	}
-	write(dir, status{State: "checking", Message: "Проверяем манифест обновлений", CurrentVersion: current, Active: true, UpdatedAt: time.Now().Unix(), Beta: beta})
-	rel, err := selfupdate.Latest(ctx, nil, beta, "amd64")
+	write(dir, status{State: "checking", Message: "Проверяем манифест обновлений", CurrentVersion: current, Active: true, UpdatedAt: time.Now().Unix()})
+	rel, err := selfupdate.Latest(ctx, nil, "amd64")
 	if err != nil {
 		return err
 	}
@@ -105,7 +103,7 @@ func run(action, dir string, beta bool) error {
 		if available {
 			state, message = "available", "Доступна версия "+rel.Version
 		}
-		write(dir, status{State: state, Message: message, CurrentVersion: current, LatestVersion: rel.Version, UpdateAvailable: available, UpdatedAt: time.Now().Unix(), Beta: beta})
+		write(dir, status{State: state, Message: message, CurrentVersion: current, LatestVersion: rel.Version, UpdateAvailable: available, UpdatedAt: time.Now().Unix()})
 		return nil
 	}
 	if action != "install" {
@@ -114,7 +112,7 @@ func run(action, dir string, beta bool) error {
 	if !available {
 		return fmt.Errorf("already_current")
 	}
-	rollback, err := ensureRollback(ctx, dir, current, beta)
+	rollback, err := ensureRollback(ctx, dir, current)
 	if err != nil {
 		return err
 	}
@@ -128,7 +126,7 @@ func run(action, dir string, beta bool) error {
 	}
 	defer os.RemoveAll(privateDir)
 	candidate := filepath.Join(privateDir, "candidate.deb")
-	write(dir, status{State: "downloading", Message: "Загружаем DEB", CurrentVersion: current, LatestVersion: rel.Version, Active: true, UpdatedAt: time.Now().Unix(), Beta: beta})
+	write(dir, status{State: "downloading", Message: "Загружаем DEB", CurrentVersion: current, LatestVersion: rel.Version, Active: true, UpdatedAt: time.Now().Unix()})
 	if err = download(ctx, rel.Asset.URL, candidate, rel.Asset.Size); err != nil {
 		return err
 	}
@@ -143,7 +141,7 @@ func run(action, dir string, beta bool) error {
 		return fmt.Errorf("backup_failed:%s", backupErr)
 	}
 	core := exec.Command("systemctl", "is-active", "--quiet", "orcheroute-core.service").Run() == nil
-	write(dir, status{State: "installing", Message: "Устанавливаем и проверяем пакет", CurrentVersion: current, LatestVersion: rel.Version, Active: true, UpdatedAt: time.Now().Unix(), Beta: beta})
+	write(dir, status{State: "installing", Message: "Устанавливаем и проверяем пакет", CurrentVersion: current, LatestVersion: rel.Version, Active: true, UpdatedAt: time.Now().Unix()})
 	installer, arguments := packageInstallCommand(candidate)
 	command := exec.CommandContext(ctx, installer, arguments...)
 	command.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
@@ -161,7 +159,7 @@ func run(action, dir string, beta bool) error {
 	if err = os.Rename(rollback+".new", rollback); err != nil {
 		return err
 	}
-	write(dir, status{State: "current", Message: "OrcheRoute обновлён", CurrentVersion: rel.Version, LatestVersion: rel.Version, UpdatedAt: time.Now().Unix(), Beta: beta})
+	write(dir, status{State: "current", Message: "OrcheRoute обновлён", CurrentVersion: rel.Version, LatestVersion: rel.Version, UpdatedAt: time.Now().Unix()})
 	return nil
 }
 
@@ -340,7 +338,7 @@ func restoreEntries(ctx context.Context, source, target string, excluded func(st
 	return nil
 }
 
-func ensureRollback(ctx context.Context, dir, current string, beta bool) (string, error) {
+func ensureRollback(ctx context.Context, dir, current string) (string, error) {
 	rollback := filepath.Join(dir, "packages", "current.deb")
 	if validRollback(rollback, current) {
 		return rollback, nil
@@ -354,7 +352,7 @@ func ensureRollback(ctx context.Context, dir, current string, beta bool) (string
 	temporary := rollback + ".download"
 	_ = os.Remove(temporary)
 	defer os.Remove(temporary)
-	if err := download(ctx, rollbackAssetURL(current, beta), temporary, 0); err != nil {
+	if err := download(ctx, rollbackAssetURL(current), temporary, 0); err != nil {
 		return "", fmt.Errorf("rollback_package_download_failed:%w", err)
 	}
 	if !validRollback(temporary, current) {
@@ -374,7 +372,7 @@ func packageInstallCommand(path string) (string, []string) {
 	return "apt-get", []string{"install", "--yes", "--no-remove", path}
 }
 
-func rollbackAssetURL(version string, beta bool) string {
+func rollbackAssetURL(version string) string {
 	tag := "v" + version
 	// The previous package's channel, not the requested target channel.
 	if strings.Contains(version, "-") {
@@ -537,8 +535,8 @@ func write(dir string, s status) {
 	b, _ := json.MarshalIndent(s, "", "  ")
 	os.WriteFile(filepath.Join(dir, "app-update.json"), append(b, '\n'), 0600)
 }
-func fatal(dir, msg string, beta bool) {
-	write(dir, status{State: "error", Message: "Обновление не выполнено", CurrentVersion: installed(), Error: msg, UpdatedAt: time.Now().Unix(), Beta: beta})
+func fatal(dir, msg string) {
+	write(dir, status{State: "error", Message: "Обновление не выполнено", CurrentVersion: installed(), Error: msg, UpdatedAt: time.Now().Unix()})
 	fmt.Fprintln(os.Stderr, msg)
 	os.Exit(1)
 }

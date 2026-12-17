@@ -9,13 +9,19 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 )
 
 const Repository = "gooog1111/OrcheRoute"
 const StableManifestURL = "https://github.com/" + Repository + "/releases/latest/download/server-update.json"
-const BetaManifestURL = "https://github.com/" + Repository + "/releases/download/server-beta/server-update.json"
+
+var stableVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+
+func IsStableVersion(value string) bool {
+	return stableVersion.MatchString(strings.TrimPrefix(strings.TrimSpace(value), "v"))
+}
 
 const MaxAssetBytes int64 = 512 << 20
 
@@ -51,10 +57,9 @@ type Asset struct {
 	Size              int64
 }
 type Release struct {
-	Version    string
-	Prerelease bool
-	PageURL    string
-	Asset      Asset
+	Version string
+	PageURL string
+	Asset   Asset
 }
 
 type manifest struct {
@@ -71,15 +76,11 @@ type manifest struct {
 
 // Latest reads a small update manifest from GitHub's raw CDN. It deliberately
 // avoids api.github.com, whose anonymous quota must not affect installed apps.
-func Latest(ctx context.Context, client *http.Client, beta bool, arch string) (Release, error) {
+func Latest(ctx context.Context, client *http.Client, arch string) (Release, error) {
 	if client == nil {
 		client = HTTPClient(15 * time.Second)
 	}
-	manifestURL := StableManifestURL
-	if beta {
-		manifestURL = BetaManifestURL
-	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, manifestURL, nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, StableManifestURL, nil)
 	req.Header.Set("User-Agent", "OrcheRoute self updater")
 	res, err := client.Do(req)
 	if err != nil {
@@ -100,14 +101,14 @@ func Latest(ctx context.Context, client *http.Client, beta bool, arch string) (R
 	version, digest := strings.TrimPrefix(strings.TrimSpace(item.Version), "v"), strings.ToLower(strings.TrimSpace(asset.SHA256))
 	decodedDigest, digestErr := hex.DecodeString(digest)
 	assetURL, _ := url.Parse(asset.URL)
-	if version == "" || digestErr != nil || len(decodedDigest) != 32 || asset.Size <= 0 || asset.Size > MaxAssetBytes ||
+	if !stableVersion.MatchString(version) || digestErr != nil || len(decodedDigest) != 32 || asset.Size <= 0 || asset.Size > MaxAssetBytes ||
 		asset.Name == "" || strings.ContainsAny(asset.Name, "/\\\x00") || !strings.HasSuffix(asset.Name, ".deb") ||
-		!ValidAssetURL(asset.URL) || assetURL == nil || path.Base(assetURL.Path) != asset.Name {
+		!ValidAssetURL(asset.URL) || assetURL == nil || assetURL.Path != "/"+Repository+"/releases/download/v"+version+"/"+asset.Name {
 		return Release{}, fmt.Errorf("invalid_release_manifest")
 	}
-	if beta != item.Prerelease {
+	if item.Prerelease {
 		return Release{}, fmt.Errorf("release_channel_mismatch")
 	}
-	return Release{Version: version, Prerelease: item.Prerelease, PageURL: item.PageURL,
+	return Release{Version: version, PageURL: item.PageURL,
 		Asset: Asset{Name: asset.Name, URL: asset.URL, Digest: digest, Size: asset.Size}}, nil
 }

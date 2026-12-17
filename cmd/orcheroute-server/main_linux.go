@@ -27,6 +27,7 @@ func main() {
 	flag.StringVar(&config.ConfigDirectory, "config-dir", config.ConfigDirectory, "configuration directory")
 	flag.StringVar(&config.MihomoAPI, "mihomo-api", config.MihomoAPI, "observed Mihomo controller URL")
 	flag.StringVar(&config.MihomoBinary, "mihomo", config.MihomoBinary, "Mihomo binary")
+	flag.StringVar(&config.TelemostBinary, "telemost-binary", config.TelemostBinary, "Telemost room carrier")
 	flag.StringVar(&config.UpdateBinary, "update-binary", config.UpdateBinary, "subscription updater")
 	flag.StringVar(&config.NetworkBinary, "network-binary", config.NetworkBinary, "network transaction helper")
 	flag.StringVar(&config.ComponentBinary, "component-binary", config.ComponentBinary, "component updater")
@@ -51,6 +52,7 @@ func main() {
 	go runtime.RunSubscriptionMonitor(ctx)
 	go runtime.RunSystemTimeMonitor(ctx)
 	go runtime.ReconcileCallServer(ctx)
+	go runtime.ReconcileTelemost(ctx)
 	api := &http.Server{Addr: config.Listen, Handler: runtime.APIHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	var web *http.Server
 	errors := make(chan error, 3)

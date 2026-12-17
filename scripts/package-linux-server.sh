@@ -12,7 +12,7 @@ cleanup() { rm -rf -- "$STAGING"; }
 trap cleanup EXIT HUP INT TERM
 
 dpkg-deb -R "$BASE_DEB" "$STAGING"
-for binary in orcheroute-server orcheroute-components-go orcheroute-network-go orcheroute-update-go orcheroute-self-update orcheroute-freeturn-server; do
+for binary in orcheroute-server orcheroute-components-go orcheroute-network-go orcheroute-update-go orcheroute-self-update orcheroute-freeturn-server orcheroute-telemost; do
     install -m 0755 "$BIN_DIR/$binary" "$STAGING/opt/orcheroute/bin/$binary"
 done
 
@@ -23,6 +23,11 @@ find "$STAGING/opt/orcheroute/webui" -type d -exec chmod 0755 {} +
 find "$STAGING/opt/orcheroute/webui" -type f -exec chmod 0644 {} +
 
 install -m 0644 "$PACKAGING_DIR/control" "$STAGING/DEBIAN/control"
+if [ -n "${ORCHEROUTE_PACKAGE_VERSION:-}" ]; then
+    case "$ORCHEROUTE_PACKAGE_VERSION" in *[!0-9A-Za-z.+:~_-]*) exit 2 ;; esac
+    dpkg --validate-version "$ORCHEROUTE_PACKAGE_VERSION"
+    sed -i "s/^Version: .*/Version: $ORCHEROUTE_PACKAGE_VERSION/" "$STAGING/DEBIAN/control"
+fi
 for script in preinst postinst prerm postrm; do
     if LC_ALL=C grep -q "$(printf '\r')" "$PACKAGING_DIR/$script"; then
         echo "Debian maintainer script uses CRLF: $PACKAGING_DIR/$script" >&2

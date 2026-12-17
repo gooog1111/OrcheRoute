@@ -4,6 +4,7 @@ go 1.26.7
 
 require (
 	github.com/gooog1111/orcheroute v0.0.0
+	github.com/gooog1111/orcheroute/components/telemostbridge v0.0.0
 	github.com/samosvalishe/free-turn-proxy v1.8.1-0.20260825130423-fa9549e6e089
 )
 
@@ -25,7 +26,7 @@ require (
 	github.com/bogdanfinn/utls v1.7.7-barnius // indirect
 	github.com/bogdanfinn/websocket v1.5.5-barnius // indirect
 	github.com/cbeuw/connutil v1.0.1 // indirect
-	github.com/coder/websocket v1.8.12 // indirect
+	github.com/coder/websocket v1.8.14 // indirect
 	github.com/coreos/go-iptables v0.8.0 // indirect
 	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/dunglas/httpsfv v1.0.2 // indirect
@@ -34,7 +35,7 @@ require (
 	github.com/ericlagergren/polyval v0.0.0-20220411101811-e25bc10ba391 // indirect
 	github.com/ericlagergren/siv v0.0.0-20220507050439-0b757b3aa5f1 // indirect
 	github.com/ericlagergren/subtle v0.0.0-20220507045147-890d697da010 // indirect
-	github.com/fsnotify/fsnotify v1.9.0 // indirect
+	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.0 // indirect
 	github.com/gaukas/godicttls v0.0.4 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
@@ -48,6 +49,7 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/pprof v0.0.0-20250317173921-a4b03ec1a45e // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/gooog1111/orcheroute/components/telemostbridge/wire v0.0.0 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
 	github.com/insomniacslk/dhcp v0.0.0-20250109001534-8abf58130905 // indirect
 	github.com/josharian/native v1.1.0 // indirect
@@ -153,7 +155,7 @@ require (
 	go4.org/netipx v0.0.0-20231129151722-fdeea329fbba // indirect
 	golang.org/x/crypto v0.55.0 // indirect
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20260824205408-89f4e9bb5b38 // indirect
-	golang.org/x/exp v0.0.0-20240904232852-e7e105dedf7e // indirect
+	golang.org/x/exp v0.0.0-20260603202125-055de637280b // indirect
 	golang.org/x/mobile v0.0.0-20260821190718-4776eadac327 // indirect
 	golang.org/x/mod v0.40.0 // indirect
 	golang.org/x/net v0.58.0 // indirect
@@ -173,5 +175,11 @@ replace github.com/gooog1111/orcheroute => ../..
 replace github.com/wlynxg/anet => ../../third_party/anet
 
 replace github.com/samosvalishe/free-turn-proxy => ../../third_party/free-turn-proxy
+
+replace github.com/gooog1111/orcheroute/components/telemostbridge/wire => ../telemostbridge/wire
+
+replace github.com/gooog1111/orcheroute/components/telemostbridge => ../telemostbridge
+
+replace github.com/openlibrecommunity/olcrtc => github.com/ghostlane-project/olcrtc v0.17.1-0.20261203214610-353c5eb0ea1f
 
 tool golang.org/x/mobile/cmd/gobind

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { actions, type CallServerClient, type CallServerConfig, type CallServerState } from "../lib/api";
+import { actions, type CallServerClient, type CallServerConfig, type CallServerState, type TelemostStatus } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 
 type Runner = (operation: () => Promise<unknown>, success: string, options?: { title?: string }) => Promise<boolean>;
@@ -101,6 +101,7 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 			</div></details>
 			<div className="action-bar"><button className="secondary-button" type="button" disabled={busy || !changed} onClick={() => void save()}>Сохранить настройки</button><button className={config.enabled ? "danger-button" : "primary-button"} type="button" disabled={busy || changed || (!config.enabled && !ready)} onClick={() => void toggle()}>{config.enabled ? "Остановить сервер" : "Запустить сервер"}</button></div>
 		</div>
+		{state.telemost && <TelemostPanel state={state.telemost} busy={busy} run={run} onReload={onReload}/>}
 		<div className="access-panel">
 			<div className="access-panel-heading"><div><strong>Новый клиент</strong><small>Нулевой срок или лимит означает отсутствие ограничения.</small></div></div>
 			<div className="form-grid two">
@@ -113,6 +114,26 @@ export function CallServerPanel({ state, busy, run, onReload }: {
 		<div className="call-client-list">
 			{config.clients.length === 0 ? <p className="empty-state">Клиентов пока нет.</p> : config.clients.map(client => <CallServerClientCard key={client.id} client={client} busy={busy} run={run} onReload={onReload}/>) }
 		</div>
+	</div>;
+}
+
+function TelemostPanel({ state, busy, run, onReload }: { state: TelemostStatus; busy: boolean; run: Runner; onReload: () => Promise<void> }) {
+	const [room, setRoom] = useState("");
+	const [enabled, setEnabled] = useState<boolean | null>(null);
+	const desired = enabled ?? state.enabled;
+	const save = async () => {
+		if (await run(() => actions.saveTelemost(desired, room.trim() || undefined), "Настройки Телемоста сохранены")) {
+			setRoom("");
+			setEnabled(null);
+			await onReload();
+		}
+	};
+	return <div className="access-panel">
+		<div className="access-panel-heading"><div><strong>Яндекс Телемост</strong><small>Добавляет отдельное подключение в подписку. Сервер остаётся в звонке без клиентов.</small></div>
+			<span className={`call-server-state ${state.joined ? "active" : ""}`}>{state.joined ? "В звонке" : state.enabled ? state.error ? "Не запущен" : "Подключается" : "Выключен"}</span></div>
+		<label className="checkbox-card"><input type="checkbox" checked={desired} onChange={event => setEnabled(event.target.checked)} disabled={busy}/><span><strong>Добавлять Телемост в подписки</strong><small>Включение не меняет настройки WorkSpace.</small></span></label>
+		<label className="form-field"><span>Ссылка на встречу</span><input type="url" value={room} onChange={event => setRoom(event.target.value)} placeholder="https://telemost.yandex.ru/j/…" disabled={busy}/><small>{state.room_configured ? "Сохранённая ссылка скрыта. Введите новую только для замены." : "Создайте встречу с гостевым доступом и вставьте ссылку."}</small></label>
+		<div className="action-bar"><button className="secondary-button" type="button" disabled={busy || (desired && !state.room_configured && !room.trim()) || (desired === state.enabled && !room.trim())} onClick={() => void save()}>Сохранить Телемост</button><button className="secondary-button" type="button" disabled={busy} onClick={() => void onReload()}>Обновить состояние</button></div>
 	</div>;
 }
 

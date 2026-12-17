@@ -178,6 +178,10 @@ func (b *builder) buildServer() error {
 			"-o", filepath.Join(out, "orcheroute-freeturn-server"), "github.com/samosvalishe/free-turn-proxy/cmd/server"); err != nil {
 			return err
 		}
+		if err := b.command(filepath.Join(b.root, "components", "telemostbridge"), nil, "go", "build", "-trimpath", "-ldflags=-s -w",
+			"-o", filepath.Join(out, "orcheroute-telemost"), "./cmd/orcheroute-telemost"); err != nil {
+			return err
+		}
 		if err := replaceDirectory(filepath.Join(b.root, "webui", "out"), filepath.Join(out, "webui")); err != nil {
 			return fmt.Errorf("include shared Server WebUI: %w", err)
 		}
@@ -214,7 +218,7 @@ func (b *builder) android() error {
 			return err
 		}
 		linkerFlags := "-s -w -X github.com/samosvalishe/free-turn-proxy/mobile.version=" + freeTURNVersion
-		if err := b.command(bridgeDir, bridgeEnv, gomobile, "bind", "-tags=with_gvisor,cmfa", "-target=android/arm64", "-androidapi", "26", "-ldflags="+linkerFlags, "-o", aar, "github.com/gooog1111/orcheroute/mobilecore", "."); err != nil {
+		if err := b.command(bridgeDir, bridgeEnv, gomobile, "bind", "-tags=with_gvisor,cmfa", "-target=android/arm64", "-androidapi", "26", "-ldflags="+linkerFlags, "-o", aar, "github.com/gooog1111/orcheroute/mobilecore", ".", "github.com/gooog1111/orcheroute/components/telemostbridge/mobileadapter"); err != nil {
 			return err
 		}
 		gradle := "./gradlew"

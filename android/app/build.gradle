@@ -6,7 +6,9 @@ import groovy.json.JsonSlurper
 
 def orcheRouteRelease = new JsonSlurper().parse(rootProject.file("../release.json"))
 def orcheRouteVersionName = orcheRouteRelease.version as String
-def orcheRoutePrerelease = orcheRouteRelease.channel == "beta"
+if (orcheRouteRelease.channel != "stable" || !(orcheRouteVersionName ==~ /\d+\.\d+\.\d+/)) {
+    throw new GradleException("release.json must describe a stable version")
+}
 
 android {
     namespace "online.gooog1111.orcheroute"
@@ -16,10 +18,10 @@ android {
         applicationId "online.gooog1111.orcheroute"
         minSdk 26
         targetSdk 36
-		versionCode 98
+		versionCode 99
 		versionName orcheRouteVersionName
-		resValue "color", "launcher_accent", orcheRoutePrerelease ? "#FF5B61" : "#45F3C2"
-		resValue "string", "app_name", orcheRoutePrerelease ? "OrcheRoute BETA" : "OrcheRoute"
+		resValue "color", "launcher_accent", "#45F3C2"
+		resValue "string", "app_name", "OrcheRoute"
         ndk {
             abiFilters "arm64-v8a"
         }

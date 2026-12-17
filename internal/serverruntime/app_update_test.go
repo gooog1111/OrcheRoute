@@ -16,22 +16,28 @@ func TestNextAppUpdateCheckSurvivesServiceRestart(t *testing.T) {
 	}
 }
 
-func TestAppUpdateChannelIsPersistedWithoutStartingAnUpdate(t *testing.T) {
-	directory := t.TempDir()
-	runtime := &Runtime{Config: Config{StateDirectory: directory}}
-	status, value := runtime.saveAppUpdateChannel(map[string]any{"beta_enabled": true})
-	if status != 200 || value.(map[string]any)["beta_enabled"] != true {
-		t.Fatalf("save returned %d %#v", status, value)
-	}
-	stored := map[string]any{}
-	if err := readJSON(filepath.Join(directory, "app-update.json"), &stored); err != nil {
+func TestLegacyAppUpdateBetaStateIsDiscarded(t *testing.T) {
+	runtime := &Runtime{Config: Config{StateDirectory: t.TempDir()}}
+	path := filepath.Join(runtime.Config.StateDirectory, "app-update.json")
+	if err := atomicJSON(path, map[string]any{"beta_enabled": true, "state": "available", "latest_version": "0.8.12-beta.2", "update_available": true, "updated_at": 1_800_000_000}); err != nil {
 		t.Fatal(err)
 	}
-	if stored["beta_enabled"] != true || stored["state"] != "idle" || stored["active"] != false {
-		t.Fatalf("channel was not persisted independently: %#v", stored)
+	_, state := runtime.getAppUpdate()
+	value := state.(map[string]any)
+	if value["beta_enabled"] != nil || value["latest_version"] != nil || value["update_available"] != nil || value["state"] != "idle" || intValue(value["updated_at"]) != 0 {
+		t.Fatalf("legacy release is still offered or delays stable checking: %#v", value)
 	}
-	_, loaded := runtime.getAppUpdate()
-	if loaded.(map[string]any)["beta_enabled"] != true {
-		t.Fatalf("saved channel was lost on polling: %#v", loaded)
+}
+
+func TestStableAppUpdateStateSurvivesPolling(t *testing.T) {
+	runtime := &Runtime{Config: Config{StateDirectory: t.TempDir()}}
+	path := filepath.Join(runtime.Config.StateDirectory, "app-update.json")
+	if err := atomicJSON(path, map[string]any{"state": "available", "latest_version": "0.8.13", "update_available": true, "updated_at": 1_800_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	_, state := runtime.getAppUpdate()
+	value := state.(map[string]any)
+	if value["latest_version"] != "0.8.13" || value["state"] != "available" {
+		t.Fatalf("stable update was lost: %#v", value)
 	}
 }

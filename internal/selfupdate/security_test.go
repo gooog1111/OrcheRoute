@@ -30,7 +30,7 @@ func TestManifestRejectsUntrustedAssets(t *testing.T) {
 				json.NewEncoder(w).Encode(map[string]any{"version": "1.2.3", "assets": map[string]any{"amd64": map[string]any{"name": tc.file, "url": tc.address, "sha256": tc.hash, "size": tc.size}}})
 			}))
 			defer s.Close()
-			if _, err := Latest(context.Background(), &http.Client{Transport: rewrite{s.URL}}, false, "amd64"); err == nil {
+			if _, err := Latest(context.Background(), &http.Client{Transport: rewrite{s.URL}}, "amd64"); err == nil {
 				t.Fatal("unsafe manifest accepted")
 			}
 		})
