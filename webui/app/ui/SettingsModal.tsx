@@ -18,6 +18,7 @@ import {
   checkAndroidAppUpdate,
   dismissAndroidKeyboard,
   getAndroidAppUpdateStatus,
+  getDiagnosticLogState,
   getServerAppUpdateStatus,
   getServerSystemTime,
   installAndroidAppUpdate,
@@ -25,6 +26,7 @@ import {
   openTextFile,
   saveTextFile,
   saveDiagnosticLog,
+  setDiagnosticLogRecording,
   scanQr,
   type DashboardData,
   type AndroidAppUpdateStatus,
@@ -3415,6 +3417,7 @@ function ComponentsForm({
 }) {
   const components = data?.components;
   const embedded = platformCapabilities().appUpdater === "android";
+  const [diagnostics, setDiagnostics] = useState(getDiagnosticLogState);
   const [systemTime, setSystemTime] = useState(() => data?.status.system_time);
   useEffect(() => {
     if (embedded) return;
@@ -3579,7 +3582,12 @@ function ComponentsForm({
         {embedded && (
           <div className="detail">
             <span>Диагностика</span>
-            <button type="button" className="secondary-button" onClick={() => saveDiagnosticLog()}>
+            {diagnostics && <label className="checkbox-card">
+              <input type="checkbox" checked={diagnostics.recording}
+                onChange={(event) => setDiagnostics(setDiagnosticLogRecording(event.target.checked))} />
+              <span><strong>Собирать лог</strong><small>Запись хранится в памяти до перезапуска приложения. Новая запись заменяет предыдущую.</small></span>
+            </label>}
+            <button type="button" className="secondary-button" disabled={diagnostics?.hasLog === false} onClick={() => saveDiagnosticLog()}>
               Сохранить лог
             </button>
           </div>

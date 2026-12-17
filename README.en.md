@@ -6,8 +6,8 @@ An Android VPN client and Linux Server VPN controller built on [Mihomo](https://
 
 ## Downloads
 
-- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Android-0.8.14-code100-arm64.apk)
-- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Linux-Server-0.8.14-amd64.deb)
+- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Android-0.8.15-code101-arm64.apk)
+- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Linux-Server-0.8.15-amd64.deb)
 - [All releases](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -25,6 +25,8 @@ FreeTURN uses a VK WorkSpace invitation with guest access. Complete the WorkSpac
 
 Use Updates to check for and install new versions. The Back button dismisses the active dialog or returns from Settings to the home screen.
 
+To collect diagnostics, enable log recording in Updates, reproduce the issue, then turn recording off and save the log.
+
 Allow notifications and background operation. Subscription export is available in Settings.
 
 ## Subscription HWID
@@ -40,7 +42,7 @@ Required packages: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptabl
 Install on Debian/Ubuntu:
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.14-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.15-amd64.deb
 ```
 
 Open `http://127.0.0.1:19110/` on the server, or `http://SERVER_ADDRESS:19110/` from another device. The installer prints initial credentials and saves them to `/etc/orcheroute/initial-credentials`. Configure HTTPS in Access settings for external access.

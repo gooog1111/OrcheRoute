@@ -52,6 +52,7 @@ final class TelemostClient {
         while ("stopping".equals(currentStatus()) && !stopping.getAsBoolean()
                 && SystemClock.elapsedRealtime() < cleanupDeadline) Thread.sleep(100);
         if (stopping.getAsBoolean()) throw new IllegalStateException("Подключение Телемоста отменено");
+        DiagnosticLogCollector.event("Телемост: подключение к каналу");
         String error = (String) BINDING.start.invoke(null, profile, protector);
         if (!error.isEmpty()) throw new IllegalStateException("Не удалось запустить Телемост: " + error);
         boolean ready = false;
@@ -62,6 +63,7 @@ final class TelemostClient {
                 String status = new JSONObject(raw).optString("status");
                 if ("ready".equals(status)) {
                     ready = true;
+                    DiagnosticLogCollector.event("Телемост: канал готов, локальный прокси запущен");
                     return raw;
                 }
                 if ("failed".equals(status) || "stopped".equals(status)) break;
@@ -69,7 +71,10 @@ final class TelemostClient {
             }
             throw new IllegalStateException("Телемост не установил соединение");
         } finally {
-            if (!ready) stop();
+            if (!ready) {
+                DiagnosticLogCollector.event("Телемост: канал не готов");
+                stop();
+            }
         }
     }
 

@@ -377,6 +377,8 @@ type AndroidRuntimeBridge = {
   openTextFile?: () => void;
   saveTextFile?: (filename: string, content: string) => void;
   saveDiagnosticLog?: () => void;
+  diagnosticLogState?: () => number;
+  setDiagnosticLogRecording?: (enabled: boolean) => void;
   hideKeyboard?: () => void;
   appUpdateStatus?: () => string;
   checkAppUpdate?: () => boolean;
@@ -437,6 +439,18 @@ export function saveDiagnosticLog() {
   if (typeof bridge?.saveDiagnosticLog !== "function") return false;
   bridge.saveDiagnosticLog();
   return true;
+}
+
+export function getDiagnosticLogState() {
+  const bridge = androidBridge();
+  if (typeof bridge?.diagnosticLogState !== "function" || typeof bridge.setDiagnosticLogRecording !== "function") return null;
+  const state = bridge.diagnosticLogState();
+  return { recording: Boolean(state & 1), hasLog: Boolean(state & 2) };
+}
+
+export function setDiagnosticLogRecording(enabled: boolean) {
+  androidBridge()?.setDiagnosticLogRecording?.(enabled);
+  return getDiagnosticLogState();
 }
 
 export function dismissAndroidKeyboard() {

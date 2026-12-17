@@ -321,6 +321,7 @@ export function Dashboard() {
           <div className="power-details">
             <small>{captureText[data?.status.network.capture_mode ?? ""] ?? "Режим не определён"}</small>
           </div>
+          {themeReady && theme === "rick-morty" && <div className="rm-character-art" aria-hidden="true" />}
           {platform.kind === "android" && enabled && data?.status.mobile?.state === "error" && (
             <button className="secondary-button" type="button" disabled={busy}
               onClick={() => void actions.reconnectSelected().then(() => refresh(true)).catch((reason) =>
