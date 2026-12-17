@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="276" viewBox="0 0 480 276">
+  <title>Рик и Морти — портреты для темы OrcheRoute</title>
+  <defs>
+    <linearGradient id="wash" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#b9ff51" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#48d6aa" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#fcfaf0"/>
+      <stop offset="1" stop-color="#c5e1e4"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#wash)" stroke-linecap="round">
+    <path d="M37 218c-67-77 101-164 218-142 151 27 208 108 166 157-36 42-229 30-350 3" stroke-width="2.5" stroke-dasharray="17 9 2 12"/>
+    <path d="M29 225l10-20m-16 7 22 5M419 92l5 23m-14-10 23-5M60 41l2 15m-9-9 16 2" stroke-width="2.5"/>
+  </g>
+  <g stroke="#191827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rick: jagged blue hair, unibrow, lab coat and turquoise T-shirt. -->
+    <path d="M88 122 53 89l47 5-27-48 53 28-2-63 39 48 30-50 8 57 54-35-16 52 47 7-43 28 17 42-44-13-40 20-67-9-45-14z" fill="#9ad5e9"/>
+    <path d="m93 94-29-4 38 29m28-50-3-46 36 42m36 4 41-27-12 37m14 12 32 1-32 19" fill="none" stroke="#dcf5fb" stroke-width="2.5" opacity=".8"/>
+    <path d="M146 188c-13 9-29 13-38 17-28 11-43 30-46 50 32 12 154 18 201-1-2-23-18-41-44-50l-25-16z" fill="url(#coat)"/>
+    <path d="M148 193c8-12 10-19 10-27l28-4c-2 12 2 24 11 32l-7 19-25 7-24-20z" fill="#e1ae8d"/>
+    <path d="m149 198 18 12 22-12 12 65c-19 5-43 4-65-1z" fill="#62cbd4"/>
+    <path d="m143 195-27 10-10 24 16 1-10 15 26 17m60-68 22 10 11 25-16 1 11 16-25 16" fill="none"/>
+    <path d="M119 103c1-21 17-35 42-34 34 1 57 22 59 55 17-4 21 14 12 23-4 5-8 7-14 6-7 28-25 45-52 45-24 0-43-16-50-46-11 0-16-10-15-19 1-6 7-11 13-10z" fill="#f3c5a4"/>
+    <path d="M123 160c6 19 24 33 45 34 18 0 36-10 43-25-11 9-30 13-42 12-17-1-32-7-46-21z" fill="#dda784" stroke="none"/>
+    <path d="M126 124c0-11 8-20 18-20 10 0 18 8 18 20 0 11-8 17-18 17s-18-6-18-17zM170 125c0-11 7-20 18-20 10 0 19 9 19 20 0 10-8 17-18 17s-19-7-19-17z" fill="#fffdf3"/>
+    <path d="M121 105c11-10 22-13 34-7 7 4 14 4 21 0 14-7 25-1 35 9" fill="none" stroke="#778fae" stroke-width="8"/>
+    <path d="M126 119c10-4 23-4 35 0m10 1c9-4 22-4 35 0" fill="none" stroke-width="3"/>
+    <path d="m145 125-4-3m4 3-4 4m4-4 5-3m-5 3 4 3m40-3-4-3m4 3-4 4m4-4 5-3m-5 3 4 3" fill="none" stroke-width="2.3"/>
+    <path d="M163 131c-4 5-4 11 2 13l7-1m-21 19c7 4 20 3 30-3" fill="none" stroke-width="3"/>
+    <path d="M163 165c4-1 8 0 9 4l-3 5-4-2z" fill="#a5ce49" stroke-width="2"/>
+  </g>
+  <g stroke="#191827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Morty: round brown hair, wide eyes and yellow shirt. -->
+    <path d="M314 200c-5 4-17 8-28 12-19 7-27 22-28 40 36 15 116 19 157 0-3-23-15-36-41-44l-20-10z" fill="#f5d960"/>
+    <path d="m270 226 13 12-2 21m120-33-14 13 4 21" fill="none" stroke="#ba8f39" stroke-width="3"/>
+    <path d="M306 209c6-7 8-12 8-23l31-5c0 12 4 22 14 27-9 13-42 16-53 1z" fill="#e1aa87"/>
+    <path d="M278 135c-4-34 18-65 53-68 36-3 69 21 74 53 3 19-3 40-19 54l-74 7c-20-7-33-25-34-46z" fill="#835b46"/>
+    <path d="M289 111c9-20 27-33 48-33 19-1 34 4 44 14" fill="none" stroke="#b98159" stroke-width="3"/>
+    <path d="M291 134c4-12 12-20 22-24 16 7 34 6 50-7 12 7 21 20 21 37 15-2 18 13 11 21-4 5-10 6-15 5-8 25-25 35-45 35-23 0-39-15-44-37-11 0-19-10-15-20 2-6 7-9 15-6z" fill="#f5c59f"/>
+    <path d="M297 175c8 17 23 24 39 23 17 0 30-8 38-23-9 7-23 12-37 12-16 0-28-4-40-12z" fill="#e6ad88" stroke="none"/>
+    <path d="M299 148c0-12 7-20 17-20 10 0 18 8 18 20 0 10-7 16-17 16-11 0-18-7-18-16zM340 146c0-12 7-20 17-20 10 0 18 8 18 19 0 10-7 17-17 17-11 0-18-6-18-16z" fill="#fffdf3"/>
+    <path d="M299 121c4-4 10-6 16-5m33-3c7-3 13-2 17 2" fill="none" stroke-width="3"/>
+    <path d="m319 146-3-3m3 3-4 3m4-3 4-3m-4 3 4 3m37-5-3-3m3 3-4 3m4-3 4-3m-4 3 4 3" fill="none" stroke-width="2.3"/>
+    <path d="M336 153c-3 4-3 7 1 8l5-1m-13 19c4-8 15-11 23-6" fill="none" stroke-width="3"/>
+  </g>
+</svg>

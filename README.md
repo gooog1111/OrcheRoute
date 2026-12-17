@@ -6,8 +6,8 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 ## Скачать
 
-- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Android-0.8.14-code100-arm64.apk)
-- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Linux-Server-0.8.14-amd64.deb)
+- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Android-0.8.15-code101-arm64.apk)
+- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Linux-Server-0.8.15-amd64.deb)
 - [Все выпуски](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -25,6 +25,8 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 В разделе «Обновления» можно проверить и установить новую версию. Кнопка «Назад» закрывает открытое окно или возвращает из настроек на главную.
 
+Для диагностики в разделе «Обновления» включите «Собирать лог», повторите проблемное действие, выключите запись и нажмите «Сохранить лог».
+
 Разрешите уведомления и фоновую работу приложения. Экспорт подписок доступен в настройках.
 
 ## HWID подписок
@@ -40,7 +42,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 Обязательные пакеты: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptables`, `curl`, `tar`, `gzip`, `dpkg`, `apt` и одна служба времени: `systemd-timesyncd`, `chrony`, `ntpsec` или `ntp`. APT устанавливает зависимости вместе с DEB.
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.14-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.15-amd64.deb
 ```
 
 Откройте `http://127.0.0.1:19110/` на сервере либо `http://АДРЕС_СЕРВЕРА:19110/` с другого устройства. Данные первого входа выводятся установщиком и сохраняются в `/etc/orcheroute/initial-credentials`. Для внешнего доступа настройте HTTPS в разделе «Доступ».

@@ -243,7 +243,7 @@ public final class OrcheRouteVpnService extends VpnService {
             Network[] underlying = runtime.selectedUnderlyingNetworks();
             if (underlying != null && underlying.length == 0) throw new IllegalStateException("Выбранный транспорт сейчас недоступен");
             MobileRuntime.EngineProfile profile = runtime.engineProfile();
-            Log.i("OrcheRouteEngine", "profile selected proxy=" + profile.proxy() + " node=" + profile.nodeName);
+            Log.i("OrcheRouteEngine", "profile selected proxy=" + profile.proxy() + " telemost=" + profile.telemost);
             boolean packetTunnel = profile.packetTunnel();
             String engineConfig = profile.config;
 			if (profile.telemost) {
@@ -303,7 +303,8 @@ public final class OrcheRouteVpnService extends VpnService {
                 consecutiveWhitelistHealthFailures = 0;
                 proxyConnectedAtElapsedMs = SystemClock.elapsedRealtime();
             }
-            Log.i("OrcheRouteEngine", "TUN started node=" + profile.nodeName);
+            Log.i("OrcheRouteEngine", "TUN started");
+            DiagnosticLogCollector.event(profile.telemost ? "Телемост: VPN-интерфейс запущен" : "VPN-интерфейс запущен");
             if (profile.proxy()) MobileRuntime.get(this).onProxyConnected(profile.nodeName, profile.nodeID);
             else MobileRuntime.get(this).onDirectTestConnected();
             notificationNode = profile.proxy() ? profile.nodeName : "DIRECT";
@@ -543,6 +544,7 @@ public final class OrcheRouteVpnService extends VpnService {
                 String transportState = TelemostClient.currentStatus();
                 if ("failed".equals(transportState) || "stopped".equals(transportState)) {
                     if (telemostFailureReported.compareAndSet(false, true)) {
+                        DiagnosticLogCollector.event("Телемост: канал остановился, state=" + transportState);
                         MobileRuntime.get(this).onTransportError("Связь с Телемостом потеряна. Повторите подключение.");
                         showWaiting("Связь с Телемостом потеряна");
                     }
@@ -560,12 +562,15 @@ public final class OrcheRouteVpnService extends VpnService {
                 if (freeTurnRecoveryTriggered.get()) return;
                 download = traffic.optLong("rx_rate");
                 upload = traffic.optLong("tx_rate");
+                DiagnosticLogCollector.traffic("FreeTURN", download, upload, traffic.optLong("rx_total"), traffic.optLong("tx_total"));
             } else {
                 JSONObject payload = new JSONObject(Mobilecore.engineTraffic());
                 if (!payload.optBoolean("ok")) return;
                 JSONObject traffic = payload.getJSONObject("result");
                 download = traffic.optLong("download_bps");
                 upload = traffic.optLong("upload_bps");
+                DiagnosticLogCollector.traffic(telemostActive ? "Телемост/Mihomo" : "Mihomo", download, upload,
+                        traffic.optLong("download_total"), traffic.optLong("upload_total"));
             }
             String text = "↓ " + formatRate(download) + " · ↑ " + formatRate(upload);
             getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification(text));

@@ -240,6 +240,7 @@ final class MobileRuntime {
 
     synchronized String request(String method, String path, String body, PermissionRequester permissionRequester) {
         String verb = method == null ? "GET" : method.toUpperCase(Locale.ROOT);
+        DiagnosticLogCollector.apiAction(verb, path);
         try {
             if ("GET".equals(verb) && "/v1/status".equals(path)) return response(200, status());
             if ("GET".equals(verb) && "/v1/subscription-hwid".equals(path)) return response(200, repository.hwidSettings());

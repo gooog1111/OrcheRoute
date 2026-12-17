@@ -754,6 +754,19 @@ import "./mobile-connection.test.mjs";
 import "./captcha-click.test.mjs";
 import "./android-memory.test.mjs";
 import "./android-back.test.mjs";
+import "./diagnostic-log.test.mjs";
+test("Rick and Morty use bundled character art outside the power button", async () => {
+  const dashboard = await readFile(new URL("../app/ui/Dashboard.tsx", import.meta.url), "utf8");
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const asset = "themes/rick-morty/characters.svg";
+  const original = await readFile(new URL(`../public/${asset}`, import.meta.url), "utf8");
+  assert.equal(await readFile(new URL(`../out/${asset}`, import.meta.url), "utf8"), original);
+  assert.match(original, /<title>Рик и Морти/);
+  assert.match(dashboard, /<\/button>[\s\S]*?<div className="power-details">[\s\S]*?themeReady && theme === "rick-morty" && <div className="rm-character-art" aria-hidden="true"/);
+  assert.match(css, /\.rm-character-art \{[^}]*characters\.svg[^}]*pointer-events: none/);
+  assert.match(css, /@media \(max-width: 760px\)[\s\S]*?\.rm-character-art \{ width: clamp\(140px, 44vw, 208px\)/);
+});
+
 test("reduced motion stops animations instead of accelerating infinite loops", async () => {
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /prefers-reduced-motion: reduce\)[^}]*animation: none !important/);

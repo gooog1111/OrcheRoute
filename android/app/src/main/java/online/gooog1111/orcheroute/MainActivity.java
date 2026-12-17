@@ -397,6 +397,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void saveDiagnosticLog() {
+        if (!DiagnosticLogCollector.hasLog()) return;
         if (!diagnosticExporting.compareAndSet(false, true)) return;
         new Thread(() -> {
             try {
@@ -633,6 +634,16 @@ public final class MainActivity extends ComponentActivity {
         @JavascriptInterface
         public void saveDiagnosticLog() {
             MainActivity.this.saveDiagnosticLog();
+        }
+
+        @JavascriptInterface
+        public int diagnosticLogState() {
+            return (DiagnosticLogCollector.isRecording() ? 1 : 0) | (DiagnosticLogCollector.hasLog() ? 2 : 0);
+        }
+
+        @JavascriptInterface
+        public void setDiagnosticLogRecording(boolean enabled) {
+            DiagnosticLogCollector.setRecording(enabled);
         }
 
         @JavascriptInterface
