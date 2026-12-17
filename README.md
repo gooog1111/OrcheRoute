@@ -6,8 +6,8 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 ## Скачать
 
-- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Android-0.8.13-code99-arm64.apk)
-- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.13/OrcheRoute-Linux-Server-0.8.13-amd64.deb)
+- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Android-0.8.14-code100-arm64.apk)
+- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.14/OrcheRoute-Linux-Server-0.8.14-amd64.deb)
 - [Все выпуски](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -16,7 +16,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 1. Установите APK и подтвердите разрешение на создание VPN.
 2. Добавьте подписку, импортируйте файл, ссылку или QR-код. При необходимости включите встроенные аварийные источники.
-3. Обновите подписку и проверьте серверы — отдельно по подписке или весь список.
+3. Нажмите «Обновить», чтобы загрузить список серверов. Чтобы измерить доступность, отдельно запустите проверку подписки или всего списка.
 4. Выберите сервер вручную и нажмите «Включить».
 
 Список серверов сгруппирован по подпискам. Выбранный вручную сервер остаётся закреплённым. В уведомлении доступны кнопки «Перезапустить» и «Выключить».
@@ -40,7 +40,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 Обязательные пакеты: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptables`, `curl`, `tar`, `gzip`, `dpkg`, `apt` и одна служба времени: `systemd-timesyncd`, `chrony`, `ntpsec` или `ntp`. APT устанавливает зависимости вместе с DEB.
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.13-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.14-amd64.deb
 ```
 
 Откройте `http://127.0.0.1:19110/` на сервере либо `http://АДРЕС_СЕРВЕРА:19110/` с другого устройства. Данные первого входа выводятся установщиком и сохраняются в `/etc/orcheroute/initial-credentials`. Для внешнего доступа настройте HTTPS в разделе «Доступ».

@@ -178,6 +178,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .inline-feedback.error { color: var(--danger); background: rgba(255,119,110,.08); }
 .call-server-state { flex: 0 0 auto; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; }
 .call-server-state.active { border-color: rgba(var(--accent-rgb),.35); color: var(--accent); background: rgba(var(--accent-rgb),.07); }
+.call-transport-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; }
+.call-transport-card { min-width: 0; }
+.call-transport-card .access-panel-heading, .call-transport-card .action-bar { flex-wrap: wrap; }
+.call-transport-card .access-panel-heading > div { flex: 1 1 9rem; }
 .call-provider-test { border-color: rgba(var(--accent-rgb),.6) !important; color: var(--text) !important; background: rgba(var(--accent-rgb),.14) !important; }
 .call-provider-result { display: grid; gap: 4px; margin-top: 10px; padding: 12px 14px; border: 1px solid rgba(var(--accent-rgb),.55); border-radius: 10px; background: rgba(var(--accent-rgb),.12); color: var(--text); }
 .call-provider-result strong { color: var(--accent); font-size: 12px; }

@@ -293,16 +293,19 @@ final class MobileRepository {
 
     private void seedDefaults() {
         try {
-            addDefault("ebrasha-public", "EbraSha",
-                    "https://raw.githubusercontent.com/ebrasha/free-v2ray-public-list/refs/heads/main/V2Ray-Config-By-EbraSha.txt",
-                    "https://github.com/ebrasha/free-v2ray-public-list",
-                    "");
+            if (isRetiredDefault(findSubscription("ebrasha-public"))) delete("ebrasha-public");
             addDefault("default-au1rxx", "Au1rxx",
                     "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt",
                     "https://github.com/Au1rxx/free-vpn-subscriptions",
                     "");
             save();
         } catch (JSONException error) { throw new IllegalStateException(error); }
+    }
+
+    static boolean isRetiredDefault(JSONObject subscription) {
+        return subscription != null && "ebrasha-public".equals(subscription.optString("id"))
+                && "https://raw.githubusercontent.com/ebrasha/free-v2ray-public-list/refs/heads/main/V2Ray-Config-By-EbraSha.txt"
+                .equals(subscription.optString("secret").trim());
     }
 
     private void addDefault(String id, String name, String secret, String repository, String description) throws JSONException {
@@ -500,6 +503,51 @@ final class MobileRepository {
                     && (onlyGroup == null || onlyGroup.equals(item.optString("group")))) result.put(new JSONObject(item.toString()));
         }
         return result;
+    }
+
+    synchronized void saveDownloadedSubscription(String id, JSONArray proxies, JSONArray links) throws JSONException {
+        JSONObject subscription = findSubscription(id);
+        if (subscription == null || !subscription.optBoolean("enabled", true)) return;
+        JSONArray replacement = copyArray(links);
+        root.put("nodes", replaceDownloadedNodes(root.getJSONArray("nodes"), subscription, proxies));
+        long updated = now();
+        subscription.put("cached_links", replacement).put("last_links", replacement.length())
+                .put("last_status", "success").put("last_error", JSONObject.NULL)
+                .put("last_attempt", updated).put("last_success", updated).put("updated_at", updated);
+        save();
+    }
+
+    static JSONArray replaceDownloadedNodes(JSONArray stored, JSONObject subscription, JSONArray proxies) throws JSONException {
+        String id = subscription.getString("id");
+        JSONObject history = new JSONObject();
+        JSONArray nodes = new JSONArray();
+        for (int i = 0; i < stored.length(); i++) {
+            JSONObject node = stored.getJSONObject(i);
+            if (id.equals(node.optString("source_id"))) history.put(node.getString("id"), node);
+            else nodes.put(node);
+        }
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < proxies.length(); i++) {
+            JSONObject proxy = proxies.getJSONObject(i);
+            String nodeId = proxy.getString("name");
+            if (!seen.add(nodeId)) continue;
+            JSONObject previous = history.optJSONObject(nodeId);
+            boolean activationRequired = TelemostClient.requiresActivation(proxy);
+            // Most IDs fingerprint the full configuration. A call profile can
+            // keep its ID when its gateway changes; do not keep that health result.
+            JSONObject oldProxy = previous == null ? null : previous.optJSONObject("proxy");
+            boolean unchanged = previous != null && (!activationRequired ||
+                    (oldProxy != null && oldProxy.toString().equals(proxy.toString())));
+            JSONObject node = unchanged ? new JSONObject(previous.toString()) : new JSONObject()
+                    .put("id", nodeId).put("priority", nodes.length() + 1)
+                    .put("alive", false).put("activation_required", activationRequired)
+                    .put("last_tested_at", 0);
+            nodes.put(node.put("display_name", displayName(proxy, i + 1))
+                    .put("pool", subscription.optString("group", "primary"))
+                    .put("source_id", id).put("source_name", subscription.optString("name"))
+                    .put("proxy", proxy));
+        }
+        return nodes;
     }
 
     synchronized void refreshSucceeded(String id, JSONArray proxies, JSONArray tests, JSONArray links, int testedCount, boolean fetched) throws JSONException {

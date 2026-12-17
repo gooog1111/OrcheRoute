@@ -63,6 +63,7 @@ type RunOptions = {
   title?: string;
   waitFor?: "network" | "subscriptions" | "servers" | "components";
   revision?: number;
+  silentAndroidSelection?: boolean;
 };
 type Runner = (
   operation: () => Promise<unknown>,
@@ -239,6 +240,7 @@ export function SettingsModal({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectionError, setSelectionError] = useState<string | null>(null);
   const [operationView, setOperationView] = useState<OperationView | null>(
     null,
   );
@@ -360,6 +362,23 @@ export function SettingsModal({
   }, [platform.revealFieldsAfterKeyboard]);
 
   const run: Runner = async (operation, success, options = {}) => {
+    setSelectionError(null);
+    if (android && options.silentAndroidSelection) {
+      setBusy(true);
+      setOperationView(null);
+      setMessage(null);
+      setError(null);
+      try {
+        await operation();
+        await onReload();
+        return true;
+      } catch (reason) {
+        setSelectionError(errorText(reason));
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    }
     const steps =
       options.waitFor === "subscriptions"
         ? ["Запускаем обновление", "Загружаем подписки", "Сохраняем серверы"]
@@ -750,7 +769,7 @@ export function SettingsModal({
               <AppearanceForm theme={theme} onTheme={onTheme} />
             )}
             {activeTab === "access" && <AccessPanel data={data} busy={busy} />}
-            {activeTab === "call-server" && <CallServerPanel key={JSON.stringify(data?.callServer ?? null)} state={data?.callServer ?? null} busy={busy} run={run} onReload={onReload} />}
+            {activeTab === "call-server" && <CallServerPanel key={JSON.stringify(data?.callServer?.config ?? null)} state={data?.callServer ?? null} busy={busy} run={run} onReload={onReload} />}
             {activeTab === "network" &&
               (platform.networkEditor === "vpn-service" ? (
                 <AndroidNetworkForm data={data} busy={busy} run={run} />
@@ -779,6 +798,7 @@ export function SettingsModal({
             {error ?? message}
           </div>
         )}
+        {activeTab === "general" && selectionError && <div className="settings-feedback error" role="alert">{selectionError}</div>}
         <OperationPanel
           operation={displayedOperation}
           modal={android}
@@ -944,7 +964,7 @@ function AndroidServerList({ data, busy, run }: {
         <div className="node-list">
           {(open ? entries : entries.slice(0, 5)).map((node) => <div className={`node-editor-row ${node.selected ? "selected" : ""}`} key={node.id}>
             <button type="button" className="node-editor-main" disabled={busy}
-              onClick={() => void run(() => actions.setManual(node.id), `Выбран сервер ${node.display_name}.`)}>
+              onClick={() => void run(() => actions.setManual(node.id), `Выбран сервер ${node.display_name}.`, { silentAndroidSelection: true })}>
               <span className={`node-status ${node.alive ? "alive" : ""}`} />
               <span><strong>{node.display_name}</strong><small>{node.alive ? "доступен" : node.activation_required ? "проверяется подключением" : "не проверен или недоступен"}</small></span>
               <em>{node.delay_ms ? `${node.delay_ms} мс` : "—"}</em>
@@ -2984,6 +3004,9 @@ function SubscriptionsForm({
   const [copiedID, setCopiedID] = useState<string | null>(null);
   const platform = platformCapabilities();
   const subscriptionUpdate = data?.operations?.subscription_update;
+  const refreshInstruction = platform.kind === "android"
+    ? "Загрузите список кнопкой «Обновить». Для отдельной проверки нажмите «Проверить»."
+    : "Для проверки нажмите «Обновить».";
   const updateRunning = Boolean(
     subscriptionUpdate?.active ||
     ["queued", "running"].includes(subscriptionUpdate?.status ?? ""),
@@ -3031,7 +3054,9 @@ function SubscriptionsForm({
             onClick={() =>
               void run(
                 actions.refreshSubscriptions,
-                "Подписки обновлены. Сохранённые серверы не удалены.",
+                platform.kind === "android"
+                  ? "Подписки обновлены без проверки серверов."
+                  : "Подписки обновлены. Сохранённые серверы не удалены.",
                 { title: "Обновляем подписки", waitFor: "subscriptions" },
               )
             }
@@ -3163,9 +3188,9 @@ function SubscriptionsForm({
               },
               editing
                 ? needsPoolUpdate
-                  ? "Подписка сохранена. Для проверки нажмите «Обновить»."
+                  ? `Подписка сохранена. ${refreshInstruction}`
                   : "Настройки подписки сохранены без повторной проверки списка серверов."
-                : `Добавлено источников: ${payloads.length}. Для проверки нажмите «Обновить».`,
+                : `Добавлено источников: ${payloads.length}. ${refreshInstruction}`,
               { title: editing ? "Сохраняем подписку" : "Добавляем источники" },
             );
             if (ok) {
@@ -3287,7 +3312,9 @@ function SubscriptionsForm({
                   onClick={() =>
                     void run(
                       () => actions.refreshSubscription(subscription.id),
-                      `Подписка «${subscription.name}» обновлена и проверена.`,
+                      platform.kind === "android"
+                        ? `Подписка «${subscription.name}» обновлена без проверки серверов.`
+                        : `Подписка «${subscription.name}» обновлена и проверена.`,
                       { title: "Обновляем подписку", waitFor: "subscriptions" },
                     )
                   }
@@ -3338,7 +3365,7 @@ function SubscriptionsForm({
                         }),
                       subscription.enabled
                         ? "Подписка выключена."
-                        : "Подписка включена. Для проверки нажмите «Обновить».",
+                        : `Подписка включена. ${refreshInstruction}`,
                       {
                         title: subscription.enabled
                           ? "Выключаем подписку"
