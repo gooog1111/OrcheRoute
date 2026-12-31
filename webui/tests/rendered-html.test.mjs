@@ -767,6 +767,17 @@ test("Rick and Morty use bundled character art outside the power button", async 
   assert.match(css, /@media \(max-width: 760px\)[\s\S]*?\.rm-character-art \{ width: clamp\(140px, 44vw, 208px\)/);
 });
 
+test("Linux worker calibration suggests a draft without automatically saving it", async () => {
+  const settings = await readFile(new URL("../app/ui/SettingsModal.tsx", import.meta.url), "utf8");
+  const panel = settings.slice(settings.indexOf("function QualificationWorkers("), settings.indexOf("function QualificationForm("));
+  assert.match(panel, /<option value=\{0\}>Авто<\/option>/);
+  assert.match(panel, /actions\.workerCalibration\(true\)/);
+  assert.match(panel, /onChange\(test\.recommended\)/);
+  assert.doesNotMatch(panel, /updateQualification/);
+  assert.match(settings, /!androidManual && <QualificationWorkers/);
+  assert.match(settings, /!androidManual && \{ worker_limit: workerLimit \}/);
+});
+
 test("reduced motion stops animations instead of accelerating infinite loops", async () => {
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /prefers-reduced-motion: reduce\)[^}]*animation: none !important/);

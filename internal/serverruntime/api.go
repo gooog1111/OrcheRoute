@@ -83,6 +83,8 @@ func (runtime *Runtime) dispatch(ctx context.Context, method string, parsed *url
 		switch path {
 		case "/v1/status":
 			return runtime.getStatus(ctx)
+		case "/v1/dashboard/live":
+			return runtime.getLiveDashboard(ctx)
 		case "/v1/subscription-hwid":
 			settings, err := runtime.loadHWIDSettings()
 			return result(200, settings, err)
@@ -108,6 +110,8 @@ func (runtime *Runtime) dispatch(ctx context.Context, method string, parsed *url
 			return 200, map[string]any{"pool_order": []string{"primary", "emergency"}, "pool_priority": map[string]int{"primary": 0, "emergency": 1}, "sticky": false, "rank_upgrade_interval_seconds": 20, "rank_upgrade_stable_checks": 2, "rank_upgrade_min_points": 75, "rank_upgrade_cooldown_seconds": 60, "failure_limit": 2, "retry_after_seconds": 30, "switch_retry_seconds": 30, "cooldown_seconds": 900, "health_interval_seconds": 10, "max_candidates_per_incident": 3, "failed_nodes_before_requalification": 3, "qualification_retry_seconds": 300, "failback_probe_seconds": 20, "failback_stable_checks": 2, "runtime": "go"}
 		case "/v1/qualification":
 			return runtime.getQualification()
+		case "/v1/qualification/workers/test":
+			return 200, runtime.readWorkerCalibration()
 		case "/v1/subscriptions":
 			return runtime.getSubscriptions(ctx)
 		case "/v1/routes":
@@ -190,6 +194,8 @@ func (runtime *Runtime) dispatch(ctx context.Context, method string, parsed *url
 			return runtime.importSubscriptions(ctx, body)
 		case path == "/v1/subscriptions/refresh":
 			return runtime.startUpdate(nil, "fetch")
+		case path == "/v1/qualification/workers/test":
+			return runtime.startWorkerCalibration()
 		case path == "/v1/subscriptions/check":
 			if runtime.connectivitySnapshot().State == "allowlist" {
 				return runtime.startWhitelistScan(nil)
@@ -529,6 +535,10 @@ func (runtime *Runtime) getStatus(ctx context.Context) (int, any) {
 
 func (runtime *Runtime) getPools(ctx context.Context) (int, any) {
 	nodes, _, err := runtime.liveNodes(ctx)
+	return 200, map[string]any{"pools": summarizePools(nodes), "transport_available": err == nil}
+}
+
+func summarizePools(nodes []PublicNode) []map[string]any {
 	resultPools := []map[string]any{}
 	for index, pool := range []string{"primary", "emergency", "whitelist"} {
 		total, alive, selected := 0, 0, false
@@ -545,7 +555,22 @@ func (runtime *Runtime) getPools(ctx context.Context) (int, any) {
 		}
 		resultPools = append(resultPools, map[string]any{"id": pool, "priority": index, "total": total, "alive": alive, "selected": selected})
 	}
-	return 200, map[string]any{"pools": resultPools, "transport_available": err == nil}
+	return resultPools
+}
+
+func (runtime *Runtime) getLiveDashboard(ctx context.Context) (int, any) {
+	code, status := runtime.getStatus(ctx)
+	if code != http.StatusOK {
+		return code, status
+	}
+	nodes, _, _ := runtime.liveNodes(ctx)
+	selected := []PublicNode{}
+	for _, node := range nodes {
+		if node.Selected {
+			selected = append(selected, node)
+		}
+	}
+	return http.StatusOK, map[string]any{"status": status, "pools": summarizePools(nodes), "selected_nodes": selected}
 }
 
 func (runtime *Runtime) clearPool(ctx context.Context, pool string) (int, any) {
@@ -1185,6 +1210,9 @@ func (runtime *Runtime) saveDefaultEmergency(ctx context.Context, body map[strin
 func (runtime *Runtime) startUpdate(ids []string, updateMode string, groups ...string) (int, any) {
 	runtime.subscriptionStartMu.Lock()
 	defer runtime.subscriptionStartMu.Unlock()
+	if runtime.workerCalibrationRunning() {
+		return http.StatusConflict, map[string]any{"error": "worker_calibration_running"}
+	}
 	operation := filepath.Join(runtime.Config.StateDirectory, "update-operation.json")
 	cancelPath := filepath.Join(runtime.Config.StateDirectory, "update-cancel.request")
 	var current map[string]any
@@ -1201,8 +1229,11 @@ func (runtime *Runtime) startUpdate(ids []string, updateMode string, groups ...s
 	}
 	_ = atomicJSON(operation, map[string]any{"kind": "subscription_update", "status": "running", "phase": "starting", "message": message, "updated_at": time.Now().Unix()})
 	_ = os.Remove(cancelPath)
-	reloadGroups := runtime.subscriptionProviderGroups(ids, groups)
 	go func() {
+		var reloadGroups []string
+		if updateMode == "check" {
+			reloadGroups = runtime.subscriptionProviderGroups(ids, groups)
+		}
 		arguments := []string{
 			"--state-dir", runtime.Config.ProductionState,
 			"--output-state-dir", runtime.Config.StateDirectory,

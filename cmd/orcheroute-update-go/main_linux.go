@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -113,22 +114,7 @@ func run(ctx context.Context, options options) error {
 		return nil
 	}
 	defer unix.Flock(int(lock.Fd()), unix.LOCK_UN)
-	profile, err := qualificationNetworkProfile(ctx, options.ActiveProfile)
-	if err != nil {
-		return err
-	}
-	vpnRole := profile.Roles["vpn_underlay"]
-	rawPolicy, err := loadMap(options.PolicyPath)
-	if os.IsNotExist(err) {
-		rawPolicy = qualification.DefaultPolicy()
-	} else if err != nil {
-		return err
-	}
-	rawPolicy = qualification.MigrateLegacyPools(rawPolicy)
-	validatedPolicy, err := qualification.Validate(rawPolicy)
-	if err != nil {
-		return err
-	}
+	needsQualification := !options.FetchOnly || options.WhitelistResult != ""
 	selected := []subscriptions.Group{}
 	for _, group := range options.Groups {
 		selected = append(selected, subscriptions.Group(group))
@@ -137,12 +123,21 @@ func run(ctx context.Context, options options) error {
 		selected = []subscriptions.Group{subscriptions.Primary, subscriptions.Emergency}
 	}
 	policies := map[subscriptions.Group]map[string]any{}
-	for _, group := range selected {
-		effective, effectiveErr := qualification.Effective(validatedPolicy, string(group))
-		if effectiveErr != nil {
-			return effectiveErr
+	var validatedPolicy map[string]any
+	var probeBackend *linuxqualify.Backend
+	if needsQualification {
+		var err error
+		validatedPolicy, probeBackend, err = prepareQualification(ctx, options)
+		if err != nil {
+			return err
 		}
-		policies[group] = effective
+		for _, group := range selected {
+			effective, effectiveErr := qualification.Effective(validatedPolicy, string(group))
+			if effectiveErr != nil {
+				return effectiveErr
+			}
+			policies[group] = effective
+		}
 	}
 	database, err := serverstate.Open(filepath.Join(options.StateDirectory, "state.db"))
 	if err != nil {
@@ -185,23 +180,6 @@ func run(ctx context.Context, options options) error {
 	credentialsPath := filepath.Join(options.OutputStateDirectory, "blacktemple_credentials.json")
 	blacktemple := subscriptions.BlackTempleFetcher{CredentialsPath: credentialsPath}
 	var fetcher subscriptions.Fetcher = subscriptions.FetcherMap{subscriptions.Standard: standard, subscriptions.BlackTemple: blacktemple, subscriptions.Inline: subscriptions.InlineFetcher{}, subscriptions.WireGuard: subscriptions.WireGuardFetcher{}}
-	backendConfig := linuxqualify.DefaultConfig()
-	testURLs, err := qualification.URLTestURLs(validatedPolicy)
-	if err != nil {
-		return err
-	}
-	backendConfig.URLTests = make([]linuxqualify.URLTarget, 0, len(testURLs))
-	for _, target := range testURLs {
-		backendConfig.URLTests = append(backendConfig.URLTests, linuxqualify.URLTarget{URL: target})
-	}
-	backendConfig.MihomoBinary = options.Mihomo
-	filterDefaults := validatedPolicy["defaults"].(map[string]any)
-	backendConfig.OpeningURL, _ = filterDefaults["opening_filter_url"].(string)
-	backendConfig.OpeningMode, _ = filterDefaults["opening_filter_mode"].(string)
-	backendConfig.Interface = vpnRole.Interface
-	backendConfig.Mark = 0x5352
-	backendConfig.DNS = linuxqualify.DNSConfig{CacheAlgorithm: profile.DNS.CacheAlgorithm, Bootstrap: profile.DNS.Bootstrap, Proxy: profile.DNS.Proxy, VPNUnderlay: profile.DNS.VPNUnderlay}
-	probeBackend := &linuxqualify.Backend{Config: backendConfig}
 	var progressMu sync.Mutex
 	var lastProgress time.Time
 	reportProgress := func(progress updater.Progress) {
@@ -224,7 +202,11 @@ func run(ctx context.Context, options options) error {
 		}
 		reportProgress(updater.Progress{Phase: stage, Message: fmt.Sprintf("%s %d/%d", label, current, total), Current: current, Total: total, Pool: pool})
 	}}
-	dependencies := updater.Dependencies{Repository: database, Cache: cache, Fetcher: fetcher, Qualifier: qualifier, Providers: updater.FileProviderStore{ProvidersDirectory: providersDirectory, ReportsDirectory: reportsDirectory}, Progress: reportProgress}
+	dependencies := updater.Dependencies{Repository: database, Cache: cache, Fetcher: fetcher, Progress: reportProgress}
+	if needsQualification {
+		dependencies.Qualifier = qualifier
+		dependencies.Providers = updater.FileProviderStore{ProvidersDirectory: providersDirectory, ReportsDirectory: reportsDirectory}
+	}
 	dependencies.UpdateStatus = database.UpdateSubscriptionStatus
 	dependencies.UpdateQualificationStatus = database.UpdateSubscriptionQualification
 	dependencies.RecordEvent = func(ctx context.Context, eventType, severity, pool, reason string, details map[string]any) error {
@@ -263,6 +245,41 @@ func run(ctx context.Context, options options) error {
 	payload, _ := json.Marshal(result)
 	fmt.Println(string(payload))
 	return nil
+}
+
+func prepareQualification(ctx context.Context, options options) (map[string]any, *linuxqualify.Backend, error) {
+	profile, err := qualificationNetworkProfile(ctx, options.ActiveProfile)
+	if err != nil {
+		return nil, nil, err
+	}
+	rawPolicy, err := loadMap(options.PolicyPath)
+	if os.IsNotExist(err) {
+		rawPolicy = qualification.DefaultPolicy()
+	} else if err != nil {
+		return nil, nil, err
+	}
+	validated, err := qualification.Validate(qualification.MigrateLegacyPools(rawPolicy))
+	if err != nil {
+		return nil, nil, err
+	}
+	urls, err := qualification.URLTestURLs(validated)
+	if err != nil {
+		return nil, nil, err
+	}
+	defaults := validated["defaults"].(map[string]any)
+	limit := int(defaults["worker_limit"].(float64))
+	config := linuxqualify.ConfigForWorkers(min(runtime.NumCPU(), runtime.GOMAXPROCS(0)), limit)
+	config.URLTests = make([]linuxqualify.URLTarget, 0, len(urls))
+	for _, target := range urls {
+		config.URLTests = append(config.URLTests, linuxqualify.URLTarget{URL: target})
+	}
+	config.MihomoBinary = options.Mihomo
+	config.OpeningURL, _ = defaults["opening_filter_url"].(string)
+	config.OpeningMode, _ = defaults["opening_filter_mode"].(string)
+	config.Interface = profile.Roles["vpn_underlay"].Interface
+	config.Mark = 0x5352
+	config.DNS = linuxqualify.DNSConfig{CacheAlgorithm: profile.DNS.CacheAlgorithm, Bootstrap: profile.DNS.Bootstrap, Proxy: profile.DNS.Proxy, VPNUnderlay: profile.DNS.VPNUnderlay}
+	return validated, &linuxqualify.Backend{Config: config}, nil
 }
 
 // Qualification must remain usable before the user has applied a capture

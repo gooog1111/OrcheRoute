@@ -21,10 +21,18 @@ func (runtime *Runtime) startWhitelistScan(ids []string) (int, any) {
 	if physical.State != connectivity.Allowlist {
 		return http.StatusConflict, map[string]any{"error": "allowlist_not_detected", "network_mode": physical.State}
 	}
+	if runtime.workerCalibrationRunning() {
+		return http.StatusConflict, map[string]any{"error": "worker_calibration_running"}
+	}
 	configContext, cancelConfig := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelConfig()
 	if err := runtime.ensureWhitelistConfig(configContext); err != nil {
 		return backendError(err)
+	}
+	runtime.subscriptionStartMu.Lock()
+	defer runtime.subscriptionStartMu.Unlock()
+	if runtime.workerCalibrationRunning() {
+		return http.StatusConflict, map[string]any{"error": "worker_calibration_running"}
 	}
 	operation := filepath.Join(runtime.Config.StateDirectory, "update-operation.json")
 	var current map[string]any

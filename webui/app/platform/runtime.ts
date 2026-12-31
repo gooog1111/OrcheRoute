@@ -27,7 +27,7 @@ const hostPlatform: PlatformCapabilities = {
   kind: "server",
   embedded: false,
   dashboardPollMs: 5000,
-  liveDashboard: false,
+  liveDashboard: true,
   networkEditor: "host",
   showAccessSettings: true,
   revealFieldsAfterKeyboard: false,
@@ -55,6 +55,7 @@ export function platformCapabilities(): PlatformCapabilities {
       ...hostPlatform,
       kind: "desktop",
       embedded: true,
+      liveDashboard: false,
       showAccessSettings: false,
     };
   }

@@ -224,6 +224,9 @@ func tcpLatency(ctx context.Context, item map[string]any, config Config) qualifi
 }
 
 func withCore(ctx context.Context, item map[string]any, config Config, callback func(*http.Client, string) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	directory, err := os.MkdirTemp("", "orcheroute-qualify-")
 	if err != nil {
 		return err
@@ -242,6 +245,9 @@ func withCore(ctx context.Context, item map[string]any, config Config, callback 
 		return err
 	}
 	command := exec.CommandContext(ctx, config.MihomoBinary, "-d", directory, "-f", configPath)
+	if config.CoreProcs > 0 {
+		command.Env = append(os.Environ(), "GOMAXPROCS="+strconv.Itoa(config.CoreProcs))
+	}
 	var stderr bytes.Buffer
 	command.Stdout = io.Discard
 	command.Stderr = &stderr

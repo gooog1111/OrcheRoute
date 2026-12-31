@@ -71,6 +71,8 @@ type Runtime struct {
 	client                     *http.Client
 	mu                         sync.RWMutex
 	subscriptionStartMu        sync.Mutex
+	workerCalibrationMu        sync.RWMutex
+	workerCalibration          workerCalibrationStatus
 	lastDecision               controller.Decision
 	lastObservation            controller.Observation
 	connectivityProbeFactory   connectivityProbeFactory

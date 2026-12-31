@@ -14,8 +14,33 @@ type Config struct {
 	TCPWorkers   int
 	URLWorkers   int
 	SpeedWorkers int
+	CoreProcs    int
+	LocalOnly    bool
 	OpeningURL   string
 	OpeningMode  string
+}
+
+// Each URL/speed worker starts its own Mihomo process. Scale the budget to the
+// CPU allocation, leaving one logical CPU outside the URL worker budget.
+func ConfigForCPU(cpus int) Config {
+	config := DefaultConfig()
+	cpus = max(1, cpus)
+	config.TCPWorkers = min(config.TCPWorkers, min(cpus, config.TCPWorkers)*8)
+	config.URLWorkers = min(config.URLWorkers, max(1, cpus-1))
+	config.SpeedWorkers = min(config.SpeedWorkers, max(1, cpus/2))
+	config.CoreProcs = 1
+	return config
+}
+
+// A manual limit replaces the automatic worker counts, not the one-CPU cap
+// of each child process. The speed stage never exceeds its global budget.
+func ConfigForWorkers(cpus, limit int) Config {
+	config := ConfigForCPU(cpus)
+	if limit > 0 {
+		config.TCPWorkers, config.URLWorkers = limit, limit
+		config.SpeedWorkers = min(DefaultConfig().SpeedWorkers, limit)
+	}
+	return config
 }
 
 type URLTarget struct {
@@ -45,6 +70,13 @@ func DefaultConfig() Config {
 }
 
 func CoreConfig(config Config, proxy map[string]any, port int) map[string]any {
+	if config.LocalOnly {
+		return map[string]any{
+			"mixed-port": port, "bind-address": "127.0.0.1", "allow-lan": false, "mode": "rule", "log-level": "silent",
+			"dns": map[string]any{"enable": false}, "find-process-mode": "off",
+			"rules": []string{"IP-CIDR,127.0.0.1/32,DIRECT,no-resolve", "MATCH,REJECT"},
+		}
+	}
 	candidate := cloneMap(proxy)
 	candidate["interface-name"] = config.Interface
 	candidate["routing-mark"] = config.Mark

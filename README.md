@@ -6,8 +6,8 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 
 ## Скачать
 
-- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Android-0.8.15-code101-arm64.apk)
-- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Linux-Server-0.8.15-amd64.deb)
+- [Android — APK, arm64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.16/OrcheRoute-Android-0.8.16-code102-arm64.apk)
+- [Linux Server — DEB, amd64](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.16/OrcheRoute-Linux-Server-0.8.16-amd64.deb)
 - [Все выпуски](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -42,7 +42,7 @@ VPN-клиент для Android и VPN-контроллер с веб-интер
 Обязательные пакеты: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptables`, `curl`, `tar`, `gzip`, `dpkg`, `apt` и одна служба времени: `systemd-timesyncd`, `chrony`, `ntpsec` или `ntp`. APT устанавливает зависимости вместе с DEB.
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.15-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.16-amd64.deb
 ```
 
 Откройте `http://127.0.0.1:19110/` на сервере либо `http://АДРЕС_СЕРВЕРА:19110/` с другого устройства. Данные первого входа выводятся установщиком и сохраняются в `/etc/orcheroute/initial-credentials`. Для внешнего доступа настройте HTTPS в разделе «Доступ».
@@ -69,6 +69,8 @@ systemctl status orcheroute-go --no-pager
 На главной странице отображаются дата, время и часовой пояс сервера. В разделе «Обновления» нажмите «Синхронизировать время», чтобы включить системную синхронизацию NTP. Рядом отображается её состояние.
 
 ### Квалификация серверов
+
+В «Квалификация → Параллельные проверки» можно оставить «Авто», указать число вручную или запустить «Автотест» на своём сервере. Рекомендация применяется после сохранения. [Подробнее о нагрузке и замерах](docs/server-performance.md).
 
 Проверки включают TCP, открытие контрольных URL, фактический регион выхода и скорость. Рейтинг учитывает задержку, скорость и стабильность. Проверка одной подписки сохраняет оценки остальных.
 

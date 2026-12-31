@@ -14,12 +14,15 @@ var countryCodeRE = regexp.MustCompile(`^[A-Z]{2}$`)
 
 var Pools = []string{"primary", "emergency"}
 
+const MaxWorkerLimit = 16
+
 func DefaultPolicy() map[string]any {
 	return map[string]any{
 		"version": float64(1),
 		"defaults": map[string]any{
 			"opening_filter_mode": "off",
 			"opening_filter_url":  "",
+			"worker_limit":        float64(0),
 			"excluded_countries":  []any{},
 			"min_speed_mbps":      float64(10),
 			"stability_ratio":     0.65,
@@ -91,6 +94,11 @@ func Validate(policy map[string]any) (map[string]any, error) {
 		"speed_timeout_ms": {5000, 120000},
 	}
 	defaultValues := DefaultPolicy()["defaults"].(map[string]any)
+	workerLimit, ok := valueOr(defaults, "worker_limit", float64(0)).(float64)
+	if !ok || workerLimit < 0 || workerLimit > MaxWorkerLimit || math.Trunc(workerLimit) != workerLimit {
+		return nil, validation("invalid_worker_limit")
+	}
+	defaults["worker_limit"] = workerLimit
 	openingMode := valueString(valueOr(defaults, "opening_filter_mode", "off"))
 	if openingMode != "off" && openingMode != "require" && openingMode != "exclude" {
 		return nil, validation("invalid_opening_filter_mode")

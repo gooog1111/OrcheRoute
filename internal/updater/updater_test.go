@@ -3,8 +3,10 @@ package updater
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -226,6 +228,36 @@ func TestSuccessfulFetchReplacesPreviousCache(t *testing.T) {
 	}
 }
 
+func BenchmarkSubscriptionRefresh(b *testing.B) {
+	for _, sources := range []int{1, 5, 20} {
+		b.Run(fmt.Sprintf("sources=%d/links=2000", sources), func(b *testing.B) {
+			links := make([]string, 2000)
+			for i := range links {
+				links[i] = fmt.Sprintf("trojan://fixture@node-%d.example:443#Fixture", i)
+			}
+			items := make([]subscriptions.Subscription, sources)
+			byID := make(map[string][]string, sources)
+			for i := range items {
+				id := fmt.Sprintf("sub-%d", i)
+				items[i] = subscriptions.Subscription{ID: id, Enabled: true, GroupName: subscriptions.Primary}
+				byID[id] = links
+			}
+			deps := Dependencies{Repository: &fakeRepository{items: items}, Cache: subscriptions.FileCache{Directory: b.TempDir()}, Fetcher: &fakeFetcher{links: byID}}
+			latencies := make([]time.Duration, b.N)
+			b.ResetTimer()
+			for i := range latencies {
+				start := time.Now()
+				if result, err := Run(b.Context(), deps, Request{FetchOnly: true, Force: true}); err != nil || len(result.Failures) != 0 {
+					b.Fatalf("refresh failed: %+v; %v", result, err)
+				}
+				latencies[i] = time.Since(start)
+			}
+			b.StopTimer()
+			slices.Sort(latencies)
+			b.ReportMetric(float64(latencies[(len(latencies)-1)*95/100])/float64(time.Millisecond), "p95-ms")
+		})
+	}
+}
 func TestSuccessfulAutomaticDetectionPersistsConfirmedParser(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()

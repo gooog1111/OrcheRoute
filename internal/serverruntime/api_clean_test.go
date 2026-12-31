@@ -259,7 +259,7 @@ func TestQualificationPolicyIsPersistedAndReadBack(t *testing.T) {
 	}
 	defer runtime.Close()
 
-	body := []byte(`{"defaults":{"excluded_countries":["DE"],"min_speed_mbps":7.5,"stability_ratio":0.8,"allowlist_probe_url":"https://ya.ru/","open_internet_probe_url":"https://www.gstatic.com/generate_204"},"pools":{"emergency":{"speed_candidates_per_source":42}}}`)
+	body := []byte(`{"defaults":{"excluded_countries":["DE"],"min_speed_mbps":7.5,"stability_ratio":0.8,"worker_limit":3,"allowlist_probe_url":"https://ya.ru/","open_internet_probe_url":"https://www.gstatic.com/generate_204"},"pools":{"emergency":{"speed_candidates_per_source":42}}}`)
 	request := httptest.NewRequest(http.MethodPut, "/v1/qualification/policy", bytes.NewReader(body))
 	request.Header.Set("Authorization", "Bearer test-token")
 	request.Header.Set("Content-Type", "application/json")
@@ -283,7 +283,7 @@ func TestQualificationPolicyIsPersistedAndReadBack(t *testing.T) {
 	}
 	policy := payload["policy"].(map[string]any)
 	defaults := policy["defaults"].(map[string]any)
-	if defaults["min_speed_mbps"] != 7.5 || defaults["stability_ratio"] != 0.8 {
+	if defaults["min_speed_mbps"] != 7.5 || defaults["stability_ratio"] != 0.8 || defaults["worker_limit"] != float64(3) {
 		t.Fatalf("saved policy was not returned: %#v", policy)
 	}
 	emergency := policy["pools"].(map[string]any)["emergency"].(map[string]any)

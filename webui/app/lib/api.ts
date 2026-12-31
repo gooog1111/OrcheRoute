@@ -194,7 +194,7 @@ export type WebAccess = {
 
 export type QualificationPolicy = {
   version: 1;
-  defaults: { opening_filter_mode?: "off" | "require" | "exclude"; opening_filter_url?: string; excluded_countries: string[]; min_speed_mbps: number; stability_ratio: number; tcp_timeout_ms: number; url_timeout_ms: number; geo_timeout_ms: number; speed_timeout_ms: number; url_test_urls: string[]; allowlist_probe_url: string; open_internet_probe_url: string; allowlist_use_emergency_subscriptions: boolean };
+  defaults: { opening_filter_mode?: "off" | "require" | "exclude"; opening_filter_url?: string; worker_limit?: number; excluded_countries: string[]; min_speed_mbps: number; stability_ratio: number; tcp_timeout_ms: number; url_timeout_ms: number; geo_timeout_ms: number; speed_timeout_ms: number; url_test_urls: string[]; allowlist_probe_url: string; open_internet_probe_url: string; allowlist_use_emergency_subscriptions: boolean };
   pools: Record<"primary" | "emergency", { url_limit: number; speed_candidates: number; speed_candidates_per_source: number; keep: number; excluded_countries?: string[] | null; min_speed_mbps?: number | null; stability_ratio?: number | null }>;
 };
 
@@ -225,6 +225,12 @@ export type QualificationReport = {
 };
 export type QualificationState = { policy: QualificationPolicy; effective: Record<string, unknown>; reports: Record<string, QualificationReport | null> };
 
+export type WorkerCalibration = {
+  status: "idle" | "running" | "success" | "error";
+  recommended: number;
+  samples: { workers: number; probes_per_second: number; response_p95_ms: number; passed: boolean }[];
+};
+
 export type ComponentStatus = {
   mihomo: {
     installed: boolean;
@@ -249,6 +255,7 @@ export type ComponentStatus = {
 };
 
 export type DashboardData = {
+  liveSelectedNodes?: Node[];
   status: OrcheRouteStatus;
   pools: Pool[];
   nodes: Node[];
@@ -556,6 +563,13 @@ export async function loadDashboard(): Promise<DashboardData> {
 }
 
 export async function loadLiveDashboard(current: DashboardData): Promise<DashboardData> {
+  if (platformCapabilities().kind === "server") {
+    const [live, operations] = await Promise.all([
+      request<{ status: OrcheRouteStatus; pools: Pool[]; selected_nodes: Node[] }>("/v1/dashboard/live"),
+      loadOperations().catch(() => current.operations),
+    ]);
+    return { ...current, status: live.status, pools: live.pools, liveSelectedNodes: live.selected_nodes, operations };
+  }
   const [status, pools, nodes, operations] = await Promise.all([
     request<OrcheRouteStatus>("/v1/status"),
     request<{ pools: Pool[] }>("/v1/pools").catch(() => ({ pools: current.pools })),
@@ -570,6 +584,9 @@ export function loadOperations(): Promise<OperationSnapshot> {
 }
 
 export const actions = {
+  workerCalibration(start = false) {
+    return request<WorkerCalibration>("/v1/qualification/workers/test", start ? { method: "POST", body: "{}" } : undefined);
+  },
   saveSubscriptionHWIDs(saved: SavedHWID[]) {
     return request<SubscriptionHWIDs>("/v1/subscription-hwid", { method: "PUT", body: JSON.stringify({ saved }) });
   },

@@ -74,7 +74,8 @@ type Result struct {
 }
 
 func Run(ctx context.Context, dependencies Dependencies, request Request) (Result, error) {
-	if dependencies.Repository == nil || dependencies.Cache == nil || dependencies.Fetcher == nil || dependencies.Qualifier == nil || dependencies.Providers == nil {
+	if dependencies.Repository == nil || dependencies.Cache == nil || dependencies.Fetcher == nil ||
+		(!request.FetchOnly && (dependencies.Qualifier == nil || dependencies.Providers == nil)) {
 		return Result{}, fmt.Errorf("incomplete updater dependencies")
 	}
 	now := dependencies.Now
@@ -105,12 +106,12 @@ func Run(ctx context.Context, dependencies Dependencies, request Request) (Resul
 			break
 		}
 		report(dependencies.Progress, Progress{Phase: "fetching", Message: "Получаем подписку «" + item.Name + "»", Current: index + 1, Total: len(eligible)})
-		cached, cacheErr := dependencies.Cache.Read(ctx, item.ID)
-		if cacheErr != nil {
-			cached = []string{}
-		}
-		if !subscriptions.RefreshDue(now(), item.LastSuccess, item.IntervalSeconds, request.Force, cached) {
-			continue
+		// If forced or due, the existing cache cannot affect the decision.
+		// A failed fetch leaves that file intact without decoding it first.
+		if !request.Force && now().Unix()-item.LastSuccess < int64(item.IntervalSeconds) {
+			if cached, cacheErr := dependencies.Cache.Read(ctx, item.ID); cacheErr == nil && len(cached) > 0 {
+				continue
+			}
 		}
 		detectedParser := item.Parser
 		var links []string
@@ -151,12 +152,12 @@ func Run(ctx context.Context, dependencies Dependencies, request Request) (Resul
 			_ = dependencies.UpdateStatus(ctx, item.ID, "ok", &count, nil, true)
 		}
 	}
+	if request.FetchOnly {
+		return result, nil
+	}
 	all, err = dependencies.Repository.List(ctx, true)
 	if err != nil {
 		return result, err
-	}
-	if request.FetchOnly {
-		return result, nil
 	}
 	if request.CheckOnly && len(request.SubscriptionIDs) > 0 {
 		return checkSubscriptions(ctx, dependencies, request, all)

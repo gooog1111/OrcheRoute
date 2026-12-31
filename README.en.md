@@ -6,8 +6,8 @@ An Android VPN client and Linux Server VPN controller built on [Mihomo](https://
 
 ## Downloads
 
-- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Android-0.8.15-code101-arm64.apk)
-- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.15/OrcheRoute-Linux-Server-0.8.15-amd64.deb)
+- [Android — arm64 APK](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.16/OrcheRoute-Android-0.8.16-code102-arm64.apk)
+- [Linux Server — amd64 DEB](https://github.com/gooog1111/OrcheRoute/releases/download/v0.8.16/OrcheRoute-Linux-Server-0.8.16-amd64.deb)
 - [All releases](https://github.com/gooog1111/OrcheRoute/releases)
 
 ## Android
@@ -42,7 +42,7 @@ Required packages: `ca-certificates`, `iproute2`, `systemd`, `nftables`, `iptabl
 Install on Debian/Ubuntu:
 
 ```bash
-sudo apt install ./OrcheRoute-Linux-Server-0.8.15-amd64.deb
+sudo apt install ./OrcheRoute-Linux-Server-0.8.16-amd64.deb
 ```
 
 Open `http://127.0.0.1:19110/` on the server, or `http://SERVER_ADDRESS:19110/` from another device. The installer prints initial credentials and saves them to `/etc/orcheroute/initial-credentials`. Configure HTTPS in Access settings for external access.
@@ -67,6 +67,8 @@ DNS settings are separate for Direct, Proxy, VPN-server resolution, and Bootstra
 The dashboard shows the server's date, time, and timezone. Select Synchronize time in Updates to enable system NTP synchronization. Its status is displayed alongside the clock.
 
 ### Qualification
+
+In Qualification → Parallel checks, choose Auto, set a limit manually, or run the local load test for a recommendation. Saving applies the new limit to the next qualification run.
 
 Qualification includes TCP, URL checks, the actual exit region, and speed tests. Ratings use latency, speed, and stability. Checking one subscription preserves the ratings of other subscriptions.
 

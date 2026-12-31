@@ -2,6 +2,20 @@ package qualification
 
 import "testing"
 
+func TestWorkerLimitPolicyRequiresIntegerAndDefaultsToAuto(t *testing.T) {
+	policy := DefaultPolicy()
+	delete(policy["defaults"].(map[string]any), "worker_limit")
+	result, err := Validate(policy)
+	if err != nil || result["defaults"].(map[string]any)["worker_limit"] != float64(0) {
+		t.Fatalf("legacy policy did not choose auto: %v, %v", result, err)
+	}
+	for _, invalid := range []any{-1, 1.5, MaxWorkerLimit + 1, true, "3"} {
+		if _, err := Update(policy, map[string]any{"defaults": map[string]any{"worker_limit": invalid}}); err == nil {
+			t.Errorf("accepted invalid worker limit: %v", invalid)
+		}
+	}
+}
+
 func TestDefaultPolicyDoesNotExcludeAnyCountry(t *testing.T) {
 	defaults := DefaultPolicy()["defaults"].(map[string]any)
 	if countries := defaults["excluded_countries"].([]any); len(countries) != 0 {

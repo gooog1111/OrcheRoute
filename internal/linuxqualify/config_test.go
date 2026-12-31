@@ -66,6 +66,18 @@ func TestDefaultQualificationConcurrencyAndURLs(t *testing.T) {
 	}
 }
 
+func TestSmallHostQualificationReservesCapacityForActiveService(t *testing.T) {
+	for _, cpus := range []int{1, 2, 4, 8} {
+		cfg := ConfigForCPU(cpus)
+		if cfg.URLWorkers != max(1, cpus-1) || cfg.SpeedWorkers > cfg.URLWorkers ||
+			cfg.CoreProcs != 1 || cfg.TCPWorkers != cpus*8 {
+			t.Errorf("%d CPUs: unexpected probe budget %+v", cpus, cfg)
+		}
+	}
+	if cfg := ConfigForCPU(128); cfg.URLWorkers != DefaultConfig().URLWorkers || cfg.TCPWorkers != DefaultConfig().TCPWorkers || cfg.SpeedWorkers != DefaultConfig().SpeedWorkers {
+		t.Errorf("large host exceeds global limits: %+v", cfg)
+	}
+}
 func TestSpeedTargetFallbackAndBoundedSamples(t *testing.T) {
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

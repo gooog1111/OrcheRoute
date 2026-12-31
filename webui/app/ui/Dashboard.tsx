@@ -129,10 +129,13 @@ export function Dashboard() {
   useEffect(() => {
     if (settingsOpen) return;
     const first = window.setTimeout(() => void refresh(), 0);
-    const timer = window.setInterval(() => void refresh(true, platform.liveDashboard), platform.dashboardPollMs);
+    const poll = () => { if (!document.hidden) void refresh(true, platform.liveDashboard); };
+    const timer = window.setInterval(poll, platform.dashboardPollMs);
+    document.addEventListener("visibilitychange", poll);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
     };
   }, [platform.dashboardPollMs, platform.liveDashboard, refresh, settingsOpen]);
 
@@ -167,7 +170,7 @@ export function Dashboard() {
     : data?.status.wan.available === true) && !data?.status.stale;
   const activePool = data?.pools.find((pool) => pool.id === data?.status.proxy.active_pool)
     ?? data?.pools.find((pool) => pool.selected);
-  const activeNode = data?.nodes.find((node) =>
+  const activeNode = (data?.liveSelectedNodes ?? data?.nodes)?.find((node) =>
     node.selected && (platform.kind === "android" || !data?.status.proxy.active_pool || node.pool === data.status.proxy.active_pool));
   const activeServerName = activeNode?.display_name || data?.status.proxy.active_node;
   const allAliveNodes = data?.pools.reduce((sum, pool) => sum + pool.alive, 0) ?? 0;
@@ -283,7 +286,7 @@ export function Dashboard() {
           <span><strong>OrcheRoute</strong><small>traffic orchestration</small></span>
         </a>
         <div className="topbar-actions">
-          <button className="icon-button" type="button" disabled={busy} onClick={() => setSettingsOpen(true)} aria-label="Открыть настройки">
+          <button className="icon-button" type="button" disabled={busy} onClick={() => { setSettingsOpen(true); if (platform.kind === "server") void refresh(true); }} aria-label="Открыть настройки">
             <SettingsIcon />
           </button>
         </div>

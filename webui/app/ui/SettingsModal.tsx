@@ -35,6 +35,7 @@ import {
   type Node,
   type RouteState,
   type Subscription,
+  type WorkerCalibration,
 } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { platformCapabilities } from "../platform/runtime";
@@ -139,6 +140,7 @@ function errorText(reason: unknown) {
     update_interrupted: "Обновление подписок было прервано.",
     subscription_update_start_failed:
       "Сервер не смог запустить обновление подписок.",
+    worker_calibration_running: "Сейчас выполняется автотест потоков.",
     duplicate_subscription: "Такая подписка уже добавлена.",
     duplicate_servers:
       "Все серверы из списка уже существуют в других локальных источниках.",
@@ -1031,6 +1033,61 @@ function AppearanceForm({ theme, onTheme }: { theme: ThemeID; onTheme: (theme: T
   );
 }
 
+function QualificationWorkers({ value, onChange, busy }: { value: number; onChange: (value: number) => void; busy: boolean }) {
+  const [test, setTest] = useState<WorkerCalibration | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState("");
+  const running = test?.status === "running";
+
+  useEffect(() => {
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const status = await actions.workerCalibration();
+        if (!active) return;
+        setTest(status);
+        if (status.status === "running") timer = window.setTimeout(poll, 1200);
+      } catch {
+        if (active && running) timer = window.setTimeout(poll, 2500);
+      }
+    };
+    void poll();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [running]);
+
+  const start = async () => {
+    setStarting(true);
+    setError("");
+    try { setTest(await actions.workerCalibration(true)); }
+    catch (reason) { setError(errorText(reason)); }
+    finally { setStarting(false); }
+  };
+  return <section className="access-panel" aria-label="Нагрузка на сервер">
+    <Field label="Параллельные проверки" hint="Авто — по доступным ядрам. Меньшее число снижает нагрузку, но проверка может идти дольше.">
+      <select value={value} onChange={(event) => onChange(Number(event.target.value))} disabled={busy || starting || running}>
+        <option value={0}>Авто</option>
+        {Array.from({ length: 16 }, (_, index) => <option value={index + 1} key={index}>{index + 1}</option>)}
+      </select>
+    </Field>
+    <div className="action-bar">
+      <button className="secondary-button" type="button" disabled={busy || !test || starting || running} onClick={() => void start()}>
+        {starting || running ? "Автотест выполняется…" : "Автотест"}
+      </button>
+      {test?.status === "success" && <button className="secondary-button" type="button" disabled={busy || value === test.recommended}
+        onClick={() => onChange(test.recommended)}>Подставить: {test.recommended}</button>}
+    </div>
+    <small role="status">{error || (test?.status === "error" ? "Не удалось подобрать стабильное значение. Попробуйте позже или выберите число вручную."
+      : test?.status === "success" ? `Рекомендуется: ${test.recommended}. Нажмите «Сохранить», чтобы применить.`
+        : "Автотест запускает временные проверки на самом сервере. Подписки и текущие настройки не меняются.")}</small>
+    {test && test.samples.length > 0 && <div className="pool-audit">
+      {test.samples.map((sample) => <small key={sample.workers}>
+        {sample.workers} параллельно · {sample.probes_per_second.toFixed(1)} проверок/с · отклик p95 {sample.response_p95_ms.toFixed(0)} мс{sample.passed ? "" : " · не подходит"}
+      </small>)}
+    </div>}
+  </section>;
+}
+
 function QualificationForm({
   data,
   busy,
@@ -1044,6 +1101,7 @@ function QualificationForm({
   const policy = data?.qualification?.policy;
   const [openingMode, setOpeningMode] = useState<"off" | "require" | "exclude">("off");
   const [openingURL, setOpeningURL] = useState("");
+  const [workerLimit, setWorkerLimit] = useState(0);
   const [countries, setCountries] = useState<string[]>([]);
   const [speed, setSpeed] = useState("10");
   const [stability, setStability] = useState("65");
@@ -1069,6 +1127,7 @@ function QualificationForm({
     setTcpTimeout(String((policy.defaults.tcp_timeout_ms ?? 2000) / 1000));
     setOpeningMode(policy.defaults.opening_filter_mode ?? "off");
     setOpeningURL(policy.defaults.opening_filter_url ?? "");
+    setWorkerLimit(policy.defaults.worker_limit ?? 0);
     setUrlTimeout(String((policy.defaults.url_timeout_ms ?? 3000) / 1000));
     setGeoTimeout(String((policy.defaults.geo_timeout_ms ?? 5000) / 1000));
     setSpeedTimeout(String((policy.defaults.speed_timeout_ms ?? 15000) / 1000));
@@ -1089,6 +1148,7 @@ function QualificationForm({
         ...policy.defaults,
         opening_filter_mode: openingMode,
         opening_filter_url: openingURL.trim(),
+        ...(!androidManual && { worker_limit: workerLimit }),
         excluded_countries: countries,
         min_speed_mbps: Number(speed),
         stability_ratio: Number(stability) / 100,
@@ -1111,6 +1171,7 @@ function QualificationForm({
           ...policy.defaults,
           opening_filter_mode: policy.defaults.opening_filter_mode ?? "off",
           opening_filter_url: policy.defaults.opening_filter_url ?? "",
+          ...(!androidManual && { worker_limit: policy.defaults.worker_limit ?? 0 }),
           tcp_timeout_ms: policy.defaults.tcp_timeout_ms ?? 2000,
           url_timeout_ms: policy.defaults.url_timeout_ms ?? 3000,
           geo_timeout_ms: policy.defaults.geo_timeout_ms ?? 5000,
@@ -1154,6 +1215,7 @@ function QualificationForm({
         title="Проверка и отбор серверов"
         text={androidManual ? "Настройки применяются ко всем включённым подпискам." : "Настройки применяются к основным и аварийным подпискам."}
       />
+      {!androidManual && <QualificationWorkers value={workerLimit} onChange={setWorkerLimit} busy={busy || !policy} />}
       <CountryPicker value={countries} onChange={setCountries} />
       <div className="form-grid two">
         <Field
